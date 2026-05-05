@@ -28,10 +28,14 @@ class SoundPlayer:
             try:
                 import simpleaudio  # type: ignore
                 self._sa = simpleaudio
-            except Exception as e:
+            except ImportError as e:
                 self._sa = None
                 self._enabled = False
                 self._init_error = str(e)
+                import sys as _sys
+                print(f"nettrain: audio disabled (simpleaudio unavailable: {e}). "
+                      f"Install libasound2-dev + reinstall simpleaudio, or use --no-sound.",
+                      file=_sys.stderr)
 
     def play(self, name: str) -> None:
         if name not in CUES:

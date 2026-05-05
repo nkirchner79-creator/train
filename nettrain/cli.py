@@ -110,8 +110,17 @@ def cmd_lessons_list(args, ctx):
 
 
 def cmd_lessons_run(args, ctx):
-    sounds = SoundPlayer(ctx["settings"]) if not args.no_sound else SoundPlayer(
-        type(ctx["settings"])(sound_enabled=False))
+    # --trace-audio overrides env, --no-sound mutes playback (trace still works).
+    settings = ctx["settings"]
+    if getattr(args, "trace_audio", None):
+        import dataclasses
+        settings = dataclasses.replace(settings,
+                                       audio_trace_path=args.trace_audio,
+                                       sound_enabled=False)
+    elif args.no_sound:
+        import dataclasses
+        settings = dataclasses.replace(settings, sound_enabled=False)
+    sounds = SoundPlayer(settings)
     conn = _connect()
     assistant = None
     if not args.assistant_off:
@@ -222,7 +231,11 @@ def cmd_ask(args, ctx):
     except AssistantError as e:
         ctx["ui"].print(f"assistant unavailable: {e}")
         return 2
-    ans = a.ask(args.question)
+    try:
+        ans = a.ask(args.question)
+    except AssistantError as e:
+        ctx["ui"].print(f"assistant call failed: {e}")
+        return 2
     ctx["ui"].print(ans)
     return 0
 
@@ -322,6 +335,8 @@ def build_parser() -> argparse.ArgumentParser:
     lp_run.add_argument("slug")
     lp_run.add_argument("--no-sound", action="store_true")
     lp_run.add_argument("--assistant-off", action="store_true")
+    lp_run.add_argument("--trace-audio", metavar="PATH",
+                       help="Log cue names to file instead of playing (also implies --no-sound).")
     lp_run.set_defaults(func=cmd_lessons_run)
     lp.add_parser("next").set_defaults(func=cmd_lessons_next)
 

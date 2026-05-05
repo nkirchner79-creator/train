@@ -110,6 +110,41 @@ class AnthropicAssistant:
              "cache_control": {"type": "ephemeral"}},
         ]
 
+    def _create_with_retry(self, client, **kwargs):
+        """Wrap messages.create with retry on 429/5xx (3 attempts, exp backoff + jitter)."""
+        import random
+        import anthropic  # type: ignore
+        last_exc = None
+        for attempt in range(3):
+            try:
+                return client.messages.create(**kwargs)
+            except anthropic.RateLimitError as e:
+                last_exc = e
+                # Honour Retry-After header if present
+                retry_after = None
+                resp = getattr(e, "response", None)
+                if resp is not None:
+                    try:
+                        retry_after = int(resp.headers.get("retry-after", "0"))
+                    except (ValueError, AttributeError):
+                        retry_after = None
+                wait = retry_after if retry_after else (2 ** attempt + random.uniform(0, 1))
+                if attempt < 2:
+                    time.sleep(wait)
+                    continue
+                raise AssistantError(
+                    f"Anthropic rate-limited after 3 attempts. "
+                    f"Try again in ~{int(wait)}s, or set ANTHROPIC_API_KEY for a dedicated quota."
+                ) from e
+            except anthropic.APIStatusError as e:
+                if e.status_code in (502, 503, 504) and attempt < 2:
+                    time.sleep(2 ** attempt + random.uniform(0, 1))
+                    last_exc = e
+                    continue
+                raise
+        if last_exc:
+            raise last_exc
+
     def ask(self, question: str, *, lesson_slug: str | None = None,
             max_rounds: int = 6) -> str:
         if self.conversation_id is None:
@@ -123,7 +158,8 @@ class AnthropicAssistant:
         self._messages.append({"role": "user", "content": question})
         text_out = ""
         for _ in range(max_rounds):
-            resp = client.messages.create(
+            resp = self._create_with_retry(
+                client,
                 model=self.model,
                 max_tokens=2048,
                 system=self._system_blocks(),

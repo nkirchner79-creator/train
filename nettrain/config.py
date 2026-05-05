@@ -78,9 +78,14 @@ def load_settings() -> Settings:
             s.assistant_model_override = data.get("assistant_model") or None
             s.poll_seconds = int(data.get("poll_seconds", s.poll_seconds))
             s.extra = data.get("extra", {}) or {}
-        except Exception:
-            # settings file malformed — continue with defaults; surface on doctor
-            pass
+        except tomllib.TOMLDecodeError as e:
+            import sys as _sys
+            print(f"nettrain: settings.toml at {p.settings_path} is malformed "
+                  f"({e}); using defaults.", file=_sys.stderr)
+        except (KeyError, ValueError, TypeError) as e:
+            import sys as _sys
+            print(f"nettrain: settings.toml at {p.settings_path} has invalid value "
+                  f"({type(e).__name__}: {e}); using defaults.", file=_sys.stderr)
     # env overrides
     if os.environ.get("NETTRAIN_AUDIO_TRACE"):
         s.audio_trace_path = os.environ["NETTRAIN_AUDIO_TRACE"]

@@ -24,6 +24,10 @@ ANSWERS = textwrap.dedent("""\
 env = os.environ.copy()
 env["NETTRAIN_AUDIO_TRACE"] = str(ROOT / "devtalk" / "audio_trace.log")
 env["NETTRAIN_NO_COLOR"] = "1"
+# Clear any stale trace from a prior run so the report shows just this run.
+trace_path = pathlib.Path(env["NETTRAIN_AUDIO_TRACE"])
+if trace_path.exists():
+    trace_path.unlink()
 
 t0 = time.time()
 proc = subprocess.run(
