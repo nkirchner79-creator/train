@@ -1,0 +1,17 @@
+! ───────────────────────────────────────────────────────────────────────
+! Rendered ACL — {{ new_acl_name }}
+! Generated for: {{ inventory_hostname }} ({{ role | default('?') }} / asn={{ asn | default('?') }})
+! ───────────────────────────────────────────────────────────────────────
+{# Permits intra-fabric traffic, drops everything else. Adjust to taste. #}
+no ip access-list {{ new_acl_name }}
+!
+ip access-list {{ new_acl_name }}
+ 10 remark fabric loopbacks
+ 20 permit ip 10.0.0.0/24 any
+ 30 remark fabric P2P links
+ 40 permit ip 10.0.0.0/8 10.0.0.0/8
+ 50 remark mgmt jumphost
+ 60 permit ip host 172.31.10.10 any
+ 100 deny ip any any log
+!
+end

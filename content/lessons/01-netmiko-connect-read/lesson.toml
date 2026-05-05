@@ -1,0 +1,78 @@
+slug = "01-netmiko-connect-read"
+title = "Netmiko: connect and read"
+track = "netauto"
+tier = 1
+prereqs = []
+estimated_minutes = 25
+sources = ["ipspace:netmiko-overview", "devnet:cisco-ios-xe-ssh"]
+diagrams = ["01-netmiko-flow.mmd"]
+
+[[sections]]
+id = "intro"
+title = "Why a library, not raw paramiko"
+body_anchor = "## Intro"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Which transport does Netmiko default to?"
+choices = ["telnet", "SSH", "NETCONF", "RESTCONF"]
+answer = "SSH"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What argument tells Netmiko which platform driver to use?"
+answer = "device_type"
+hint = "Cisco IOS uses 'cisco_ios'."
+
+[[sections]]
+id = "hands-on"
+title = "Run show version on a fake device"
+body_anchor = "## Hands-on"
+
+[[sections.checks]]
+id = "1"
+kind = "regex"
+prompt = "Paste the value you'd pass for device_type to a Cisco IOS-XE box."
+pattern = "^cisco_(ios|xe|iosxe|ios_xe)$"
+hint = "The legacy id 'cisco_ios' works for IOS and IOS-XE."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "Why does Netmiko send ' terminal length 0' on connect?"
+answer = "to disable paging so output isn't paused with --More--"
+
+[[cards]]
+id = "01-c1"
+deck = "01-netmiko-connect-read"
+front = "What does Netmiko's `device_type` map to internally?"
+back  = "A platform driver class (e.g. CiscoIosSSH) that owns prompt-detection regex and paging behaviour."
+tags  = ["netmiko", "tier1"]
+
+[[cards]]
+id = "01-c2"
+deck = "01-netmiko-connect-read"
+front = "Why prefer Netmiko over raw paramiko?"
+back  = "Per-platform prompt detection, terminal-length handling, send_command_timing fallback, structured command timing, and connection lifecycle."
+tags  = ["netmiko", "tier1"]
+
+[[cards]]
+id = "01-c3"
+deck = "01-netmiko-connect-read"
+front = "What does ConnectHandler.send_config_set return?"
+back  = "A string of the device output produced while running each line in config-mode (joined)."
+tags  = ["netmiko"]
+
+[[cards]]
+id = "01-c4"
+deck = "01-netmiko-connect-read"
+front = "How does Netmiko detect a stuck/long-running command?"
+back  = "send_command uses a delay_factor + expect_string regex; send_command_timing uses inter-output silence."
+tags  = ["netmiko"]
+
+[[drills]]
+id = "01-d1"
+source_check = "hands-on:1"
+description = "Re-derive the correct device_type for a Cisco NX-OS box from memory; explain why."

@@ -1,0 +1,17 @@
+! ───────────────────────────────────────────────────────────────────────
+! Rendered by Ansible / Jinja2 — DO NOT hand-edit on the device.
+! Source of truth: ansible/inventory/hosts.yml + this template.
+! ───────────────────────────────────────────────────────────────────────
+hostname {{ inventory_hostname }}
+!
+interface lo
+ ip address {{ loopback }}/32
+ description "loopback for BGP router-id (asn={{ asn }})"
+!
+router bgp {{ asn }}
+ bgp router-id {{ loopback }}
+ address-family ipv4 unicast
+  network {{ advertised_prefix }}
+ exit-address-family
+!
+end

@@ -1,0 +1,11 @@
+flowchart LR
+    NB[(NetBox SoT)]
+    DEV[device r1]
+    NB -->|pynetbox: intended| N[normalize]
+    DEV -->|nornir + genie learn| G[normalize]
+    N --> DIFF{diff per feature}
+    G --> DIFF
+    DIFF -->|critical| PAGE[oncall]
+    DIFF -->|high| TKT[ticket]
+    DIFF -->|low| LOG[log only]
+    DIFF -->|drift on benign config| UP[update NetBox]

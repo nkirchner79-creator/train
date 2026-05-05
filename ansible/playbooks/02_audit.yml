@@ -1,0 +1,59 @@
+# Lesson 2 — Structured audit. Pull interfaces + neighbors, write a report.
+#
+# What it does: for each device, collect interface list + BGP neighbor state.
+# Builds an audit_<hostname>.json file under reports/ for downstream tooling.
+#
+# What to look at: notice how `register:` + `set_fact:` lets you reshape data
+# into a unified schema regardless of which module produced it. This is the
+# pattern for "build a single source of truth across vendors."
+#
+# Try modifying: add a third item to the audit (e.g. routing table size).
+# See how the report grows.
+
+---
+- name: 02 — Audit interfaces + BGP neighbors
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Ensure reports dir exists (run-once on the controller)
+      run_once: true
+      delegate_to: localhost
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/reports"
+        state: directory
+        mode: "0755"
+
+    - name: SR Linux — interfaces + BGP
+      when: ansible_network_os == 'nokia.srlinux.srlinux'
+      nokia.srlinux.srlinux_command:
+        commands:
+          - info interface
+          - info network-instance default protocols bgp neighbor
+      register: srl_audit
+
+    - name: FRR — interfaces + BGP
+      when: ansible_network_os == 'linux'
+      ansible.builtin.shell: |
+        vtysh -c 'show interface brief'
+        echo '---'
+        vtysh -c 'show ip bgp summary'
+      register: frr_audit
+      changed_when: false
+
+    - name: Compose unified audit dict
+      ansible.builtin.set_fact:
+        audit:
+          host: "{{ inventory_hostname }}"
+          role: "{{ role | default('unknown') }}"
+          asn: "{{ asn | default('') }}"
+          captured_at: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime }}"
+          interfaces_raw: "{{ (srl_audit.stdout[0] if srl_audit.stdout is defined else frr_audit.stdout) | default('') }}"
+          bgp_raw: "{{ (srl_audit.stdout[1] if srl_audit.stdout is defined else '') | default('') }}"
+
+    - name: Write per-host JSON report
+      delegate_to: localhost
+      ansible.builtin.copy:
+        content: "{{ audit | to_nice_json }}"
+        dest: "{{ playbook_dir }}/reports/audit_{{ inventory_hostname }}.json"
+        mode: "0644"

@@ -1,0 +1,120 @@
+slug = "05-sdwan-omp-tloc-fundamentals"
+title = "SD-WAN: OMP, TLOC, vSmart fundamentals"
+track = "sdwan"
+tier = 1
+prereqs = []
+estimated_minutes = 40
+sources = ["ietf:rfc9543", "cisco:sdwan-design-guide"]
+diagrams = ["05-sdwan-overlay.mmd"]
+
+[[sections]]
+id = "control-plane"
+title = "Control-plane components"
+body_anchor = "## Control-plane"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Which controller distributes routes to vEdges in Cisco SD-WAN?"
+choices = ["vBond", "vSmart", "vManage", "vEdge"]
+answer = "vSmart"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's vBond's primary role?"
+answer = "orchestrator — initial onboarding, NAT discovery, controller introductions"
+
+[[sections]]
+id = "data-plane"
+title = "TLOC, color, preference"
+body_anchor = "## Data-plane"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Explain why TLOC color matters in a hub-and-spoke topology, and what 'restrict' does."
+rubric = "Score 5 if mentions: (a) TLOC = system-ip + color + encap, (b) color enforces DC-internet vs MPLS path selection, (c) 'restrict' prevents cross-color sessions. 3 if any 2. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What does BFD on each TLOC pair monitor?"
+answer = "tunnel liveness, loss, latency, jitter"
+
+[[cards]]
+id = "05-c1"
+deck = "sdwan-fundamentals"
+front = "OMP"
+back  = "Overlay Management Protocol — TLV-based control-plane between vSmart and vEdges; carries routes, TLOCs, services, vRoutes."
+
+[[cards]]
+id = "05-c2"
+deck = "sdwan-fundamentals"
+front = "TLOC"
+back  = "Transport Locator — (system-ip, color, encap). The advertised endpoint of an SD-WAN tunnel."
+
+[[cards]]
+id = "05-c3"
+deck = "sdwan-fundamentals"
+front = "vSmart"
+back  = "SD-WAN control plane. Distributes routing/policy via OMP. Stateless w.r.t. data-plane."
+
+[[cards]]
+id = "05-c4"
+deck = "sdwan-fundamentals"
+front = "vBond"
+back  = "Orchestrator. Authenticates and introduces vEdges to controllers; pierces NAT."
+
+[[cards]]
+id = "05-c5"
+deck = "sdwan-fundamentals"
+front = "vEdge"
+back  = "Viptela-OS data-plane router; terminates IPsec/GRE overlay tunnels."
+
+[[cards]]
+id = "05-c6"
+deck = "sdwan-fundamentals"
+front = "cEdge"
+back  = "IOS-XE-based data-plane router with SD-WAN feature set; replaces vEdge in newer deployments."
+
+[[cards]]
+id = "05-c7"
+deck = "sdwan-fundamentals"
+front = "vManage"
+back  = "Single-pane-of-glass NMS for SD-WAN — templates, policies, monitoring, software management."
+
+[[cards]]
+id = "05-c8"
+deck = "sdwan-fundamentals"
+front = "SIG"
+back  = "Secure Internet Gateway — cloud-delivered security service (Umbrella, Zscaler) tunnelled to from a branch."
+
+[[cards]]
+id = "05-c9"
+deck = "sdwan-fundamentals"
+front = "BFD"
+back  = "Bidirectional Forwarding Detection — sub-second liveness + per-tunnel SLA stats (loss/latency/jitter)."
+
+[[cards]]
+id = "05-c10"
+deck = "sdwan-fundamentals"
+front = "color"
+back  = "TLOC attribute that classifies transport (mpls, biz-internet, public-internet, lte, …) for path selection."
+
+[[cards]]
+id = "05-c11"
+deck = "sdwan-fundamentals"
+front = "preference"
+back  = "TLOC tiebreaker (0–4294967295, higher wins) when multiple TLOCs of equal cost are advertised."
+
+[[cards]]
+id = "05-c12"
+deck = "sdwan-fundamentals"
+front = "omp-admin-distance"
+back  = "OMP routes' AD (default 251) — placed below static and IGP so legacy routes win unless explicitly preferred."
+
+[[drills]]
+id = "05-d1"
+source_check = "data-plane:1"
+description = "Re-explain TLOC color significance to a junior engineer in 3 sentences without referring back to the lesson."

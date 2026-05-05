@@ -1,0 +1,45 @@
+# Lesson 1 — Connect & gather facts.
+#
+# What it does: connects to every spine + leaf, runs the "show version" / "info system"
+# equivalent, prints software version + uptime + serial.
+#
+# What to look at while it runs: the JSON returned per host. Notice how
+# Ansible's network module abstracts vendor differences — same task definition
+# but `nokia.srlinux.srlinux_command` and a Linux `command` module produce
+# different shaped results. The first thing every automation engineer learns
+# is that "abstraction" leaks; you have to know what each module returns.
+#
+# Try modifying: change the command for spines from `info system` to
+# `info / interface`. See how the output changes.
+
+---
+- name: 01 — Gather basic facts
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: SR Linux — show system info
+      when: ansible_network_os == 'nokia.srlinux.srlinux'
+      nokia.srlinux.srlinux_command:
+        commands:
+          - info system
+      register: srl_facts
+
+    - name: FRR / Linux — show kernel + uptime
+      when: ansible_network_os == 'linux'
+      ansible.builtin.shell: |
+        uname -a
+        uptime
+        vtysh -c 'show version' 2>/dev/null || true
+      register: linux_facts
+      changed_when: false
+
+    - name: Display SR Linux facts
+      when: srl_facts.stdout is defined
+      ansible.builtin.debug:
+        var: srl_facts.stdout_lines
+
+    - name: Display FRR/Linux facts
+      when: linux_facts.stdout is defined
+      ansible.builtin.debug:
+        var: linux_facts.stdout_lines

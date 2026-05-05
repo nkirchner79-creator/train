@@ -1,0 +1,7 @@
+zebra=yes
+bgpd=yes
+ospfd=yes
+zebra_options="  -A 127.0.0.1 -s 90000000"
+bgpd_options="  -A 127.0.0.1"
+ospfd_options="  -A 0.0.0.0"
+vtysh_enable=yes

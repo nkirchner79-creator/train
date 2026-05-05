@@ -1,0 +1,114 @@
+slug = "06-rest-api-httpx"
+title = "REST API automation with httpx"
+track = "netauto"
+tier = 2
+prereqs = ["01-netmiko-connect-read"]
+estimated_minutes = 35
+sources = ["devnet:dnac-rest", "cisco:dnac-pyats-genie"]
+diagrams = ["06-rest-flow.mmd"]
+
+[[sections]]
+id = "auth"
+title = "Auth: token, header, refresh"
+body_anchor = "## Auth"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "DNAC and most enterprise REST APIs use which auth flow?"
+choices = [
+  "Basic auth on every request",
+  "POST credentials → receive bearer token → use in X-Auth-Token header",
+  "OAuth2 PKCE",
+  "API key in URL query",
+]
+answer = "POST credentials → receive bearer token → use in X-Auth-Token header"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What httpx feature lets you reuse connections + auth across many requests?"
+answer = "client"
+hint = "httpx.Client(...) as the context manager."
+
+[[sections]]
+id = "pagination"
+title = "Pagination + rate limits"
+body_anchor = "## Pagination"
+
+[[sections.checks]]
+id = "1"
+kind = "regex"
+prompt = "Show the loop pattern for offset-based pagination (offset += limit until result count < limit)."
+pattern = "while.+(len\\(.*\\)|count|results).*[<>=].*limit|for\\s+offset\\s+in\\s+range"
+hint = "while len(results) == limit: offset += limit"
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "What HTTP status code means 'rate limited, retry after Retry-After seconds'?"
+pattern = "\\b429\\b"
+hint = "Three digits."
+
+[[sections]]
+id = "errors"
+title = "Error handling + retries"
+body_anchor = "## Errors"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Give a 4-bullet retry policy for a flaky NMS REST API: when to retry, when to give up, what to log, how to back off."
+rubric = "Score 5 if mentions: (a) retry on 429/502/503/504 only, (b) exponential backoff with jitter, (c) max attempts, (d) log status+body+correlation_id. 3 if 3 of 4. 1 if 1-2. 0 otherwise."
+
+[[cards]]
+id = "06-c1"
+deck = "06-rest-api-httpx"
+front = "What's the difference between `httpx.get(...)` and `httpx.Client().get(...)`?"
+back  = "Module-level get() opens + closes a connection per call. Client() reuses a connection pool, persists cookies, and lets you bind base_url + auth + headers once."
+
+[[cards]]
+id = "06-c2"
+deck = "06-rest-api-httpx"
+front = "Why prefer httpx over requests for network automation?"
+back  = "HTTP/2 support, async client (httpx.AsyncClient), strict timeouts (default 5s vs requests' None), built-in event hooks, and better proxy handling — all relevant for fanning out to many controllers."
+
+[[cards]]
+id = "06-c3"
+deck = "06-rest-api-httpx"
+front = "What does response.raise_for_status() do?"
+back  = "Raises httpx.HTTPStatusError if the response is 4xx/5xx; no-op otherwise. Use it as the first line after every request to fail fast."
+
+[[cards]]
+id = "06-c4"
+deck = "06-rest-api-httpx"
+front = "What's the canonical pagination shape DNAC uses?"
+back  = "offset/limit query params; response includes a `response[]` array. Loop until `len(response) < limit`. (Some endpoints expose `totalCount` separately.)"
+
+[[cards]]
+id = "06-c5"
+deck = "06-rest-api-httpx"
+front = "How do you make httpx not verify TLS for a lab environment?"
+back  = "httpx.Client(verify=False) — but only for labs. Production should pin a CA bundle via verify='/path/to/ca.pem'."
+
+[[cards]]
+id = "06-c6"
+deck = "06-rest-api-httpx"
+front = "What's an event hook and why use it?"
+back  = "A callback fired on every request/response. Used for centralized logging, correlation-id injection, and metrics. httpx.Client(event_hooks={'response': [log_response]})"
+
+[[cards]]
+id = "06-c7"
+deck = "interview-quickfire"
+front = "When would you use async httpx vs sync httpx?"
+back  = "Sync for sequential workflows or scripts. Async (httpx.AsyncClient + asyncio.gather) when fanning out to N controllers in parallel and total wall-clock matters."
+
+[[drills]]
+id = "06-d1"
+source_check = "errors:1"
+description = "Re-write the retry policy for a different scenario: a slow NMS that occasionally returns 200 with empty body (transient db lock). Same rubric structure."
+fixtures = [
+  "DNAC API returning 503 during HA failover",
+  "vManage dataservice rate-limited at 60 req/min",
+  "NetBox 200 OK with empty body during db lock",
+]

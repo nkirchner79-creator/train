@@ -1,0 +1,8 @@
+flowchart LR
+    A[inventory dict] --> B[Jinja2 template]
+    B --> C[rendered config]
+    C --> D[NAPALM<br/>load_replace_candidate]
+    D --> E[compare_config<br/>diff]
+    E -->|approve| F[commit_config]
+    E -->|reject| G[discard_config]
+    F --> H[device active]

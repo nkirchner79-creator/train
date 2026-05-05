@@ -1,0 +1,9 @@
+flowchart TB
+    A[Python script] -->|httpx.Client| B[POST /auth/token]
+    B -->|bearer token| C[GET /api/devices?limit=500]
+    C -->|page 1: 500 items| C
+    C -->|len < limit| D[done]
+    A -->|429| E[backoff + jitter]
+    E -->|retry| C
+    A -->|5xx| F[log correlation_id]
+    F -->|max retries| G[fail loud]

@@ -1,0 +1,11 @@
+flowchart TB
+    subgraph Inventory
+      H[hosts.yaml]
+      G[groups.yaml]
+      D[defaults.yaml]
+    end
+    Inventory --> N[Nornir]
+    N -->|filter F| F[Filtered host set]
+    F -->|run task| T[netmiko_send_command<br/>napalm_get<br/>jinja2 render]
+    T --> R[AggregatedResult]
+    R --> P[Per-host MultiResult]

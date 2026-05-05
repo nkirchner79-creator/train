@@ -1,0 +1,6 @@
+flowchart LR
+    A[Python script] -->|ConnectHandler| B[Netmiko driver<br/>CiscoIosSSH]
+    B -->|paramiko SSH| C[Network device]
+    C -->|raw text| B
+    B -->|use_textfsm=True| D[ntc-templates engine]
+    D -->|list of dicts| A

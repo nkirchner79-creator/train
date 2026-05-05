@@ -1,0 +1,36 @@
+# Python venv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Lab runtime artifacts
+clab-*/
+*.clab.yml.bak
+
+# Generated reports
+ansible/playbooks/reports/
+ansible/playbooks/*.retry
+collections/
+
+# cEOS-lab tarballs (large; user-supplied)
+topology/cEOS*.tar
+topology/cEOS-lab-*
+
+# IDE / OS noise
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Secrets — should never be committed; this lab uses lab credentials
+# but the rule is here so you don't accidentally start.
+*.env
+*secrets*
+
+# nettrain
+*.apkg
+assets/diagrams/*.svg
+.report.json
+devtalk/audio_trace.log
+devtalk/round*.replies.json

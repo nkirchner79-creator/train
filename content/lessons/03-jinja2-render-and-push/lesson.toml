@@ -1,0 +1,76 @@
+slug = "03-jinja2-render-and-push"
+title = "Jinja2 templates + NAPALM config replace"
+track = "netauto"
+tier = 2
+prereqs = ["01-netmiko-connect-read", "02-textfsm-structured-output"]
+estimated_minutes = 35
+sources = ["ipspace:jinja-config-gen", "devnet:napalm-replace"]
+diagrams = ["03-render-push.mmd"]
+
+[[sections]]
+id = "render"
+title = "Render with Jinja2"
+body_anchor = "## Render"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Which Jinja control statement loops over a list of interfaces?"
+choices = ["{% for i in interfaces %}", "{{ for i in interfaces }}", "<for i in interfaces>", "[loop interfaces]"]
+answer = "{% for i in interfaces %}"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's the difference between `{{ var }}` and `{% var %}`?"
+answer = "{{ }} prints an expression; {% %} runs a control statement (if/for/set)"
+
+[[sections]]
+id = "push"
+title = "Replace and rollback with NAPALM"
+body_anchor = "## Push"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "What does device.compare_config() return?"
+choices = [
+  "True/False",
+  "A unified diff of running vs candidate",
+  "An int byte count",
+  "Always None",
+]
+answer = "A unified diff of running vs candidate"
+
+[[sections.checks]]
+id = "2"
+kind = "llm"
+prompt = "Explain why NAPALM's replace+commit is safer than netmiko's send_config_set for full-config pushes."
+rubric = "Score 5 if the answer mentions: (a) atomic candidate config, (b) commit-confirm or rollback on failure, (c) idempotency / declarative replace. Score 3 if any 2 of those. 1 if 1. 0 otherwise."
+hint = "Think about what happens when push 47 of 100 fails halfway."
+
+[[cards]]
+id = "03-c1"
+deck = "03-jinja2-render-and-push"
+front = "What's the Jinja2 statement for variable assignment?"
+back  = "{% set name = expr %}"
+tags  = ["jinja2", "tier2"]
+
+[[cards]]
+id = "03-c2"
+deck = "03-jinja2-render-and-push"
+front = "What NAPALM method commits the candidate config?"
+back  = "device.commit_config()"
+tags  = ["napalm", "tier2"]
+
+[[cards]]
+id = "03-c3"
+deck = "03-jinja2-render-and-push"
+front = "What NAPALM method discards uncommitted changes?"
+back  = "device.discard_config()"
+tags  = ["napalm"]
+
+[[drills]]
+id = "03-d1"
+source_check = "push:2"
+description = "From memory, draft a 6-line bullet outline of why replace+commit is safer than line-by-line config push."

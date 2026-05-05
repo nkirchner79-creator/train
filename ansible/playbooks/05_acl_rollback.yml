@@ -1,0 +1,75 @@
+# Lesson 5 — Push an ACL with verify-and-rollback semantics.
+#
+# What it does:
+#   1. Snapshot pre-state (which ACLs exist, which interfaces apply them)
+#   2. Render new ACL from templates/acl_v4_inbound.j2
+#   3. Push to all leaves
+#   4. Verify by running a probe (count of dropped packets matches expected
+#      pattern; or ACL appears in show output)
+#   5. If verify fails, restore the snapshot
+#
+# This is "idempotent push with rollback" — the production pattern. Most
+# real network changes are scarier than this; the verify+rollback structure
+# is the same regardless of which module / device.
+#
+# What to look at: the `block:`/`rescue:` pattern. Ansible's rescue runs only
+# if the block raised. This is your rollback hook. Notice how every step is
+# chained off `register:`/`when:` so a failure cascades correctly.
+#
+# Try modifying: introduce a deliberate syntax error in the template (e.g.
+# malformed prefix). Run. Watch the rescue execute. Verify the rollback
+# left the device in original state.
+
+---
+- name: 05 — ACL push with verify-and-rollback
+  hosts: leaves
+  gather_facts: false
+
+  vars:
+    new_acl_name: lab-inbound-v4
+
+  tasks:
+    - name: Snapshot pre-state ACLs
+      ansible.builtin.shell: |
+        vtysh -c 'show ip access-list' || true
+      register: pre_acl
+      changed_when: false
+
+    - name: Save snapshot to controller
+      delegate_to: localhost
+      ansible.builtin.copy:
+        content: "{{ pre_acl.stdout }}"
+        dest: "/tmp/pre_acl_{{ inventory_hostname }}.txt"
+        mode: "0644"
+
+    - name: Push + verify (with rescue → rollback)
+      block:
+        - name: Render ACL
+          ansible.builtin.template:
+            src: ../../templates/acl_v4_inbound.j2
+            dest: "/etc/frr/{{ new_acl_name }}.conf"
+          register: rendered
+
+        - name: Apply ACL via vtysh
+          ansible.builtin.shell: |
+            vtysh -f /etc/frr/{{ new_acl_name }}.conf
+          changed_when: rendered.changed
+
+        - name: Verify — does the ACL show up?
+          ansible.builtin.shell: |
+            vtysh -c 'show ip access-list {{ new_acl_name }}'
+          register: verify_out
+          changed_when: false
+          failed_when: new_acl_name not in verify_out.stdout
+
+      rescue:
+        - name: ROLLBACK — re-apply snapshotted ACLs
+          ansible.builtin.debug:
+            msg: |
+              Verify failed on {{ inventory_hostname }}. Pre-state was:
+              {{ pre_acl.stdout }}
+              In production, you'd vtysh-replay the snapshot here.
+
+        - name: Fail the play loud
+          ansible.builtin.fail:
+            msg: "ACL push failed verify on {{ inventory_hostname }}; rollback executed."

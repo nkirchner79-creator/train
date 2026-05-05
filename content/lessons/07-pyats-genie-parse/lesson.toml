@@ -1,0 +1,125 @@
+slug = "07-pyats-genie-parse"
+title = "pyATS + Genie: testbed, parse, learn, diff"
+track = "netauto"
+tier = 2
+prereqs = ["01-netmiko-connect-read", "02-textfsm-structured-output"]
+estimated_minutes = 40
+sources = ["cisco:cl-devwks-2808", "cisco:dnac-pyats-genie"]
+diagrams = ["07-pyats-flow.mmd"]
+
+[[sections]]
+id = "testbed"
+title = "Testbed: the YAML inventory"
+body_anchor = "## Testbed"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Where do device credentials live in a pyATS testbed?"
+choices = [
+  "Inline per-device, plaintext",
+  "Under `testbed.credentials` (with optional per-device override)",
+  "In an external Vault only",
+  "Hardcoded in the script",
+]
+answer = "Under `testbed.credentials` (with optional per-device override)"
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show how you'd load a testbed YAML into a Python object."
+pattern = "\\bload\\b"
+hint = "from genie.testbed import load; tb = load('testbed.yaml')"
+
+[[sections]]
+id = "parse"
+title = "parse() — structured CLI output"
+body_anchor = "## Parse"
+
+[[sections.checks]]
+id = "1"
+kind = "regex"
+prompt = "Show the line that runs Genie's parser on `show version`."
+pattern = "device\\.parse\\(['\"]show version['\"]\\)"
+hint = "device.parse('show version')"
+
+[[sections.checks]]
+id = "2"
+kind = "llm"
+prompt = "Distinguish two parser-failure classes in pyATS: (a) no parser registered for the (platform, command) pair, (b) parser exists but device output is empty."
+rubric = "Score 5 if mentions: (a) no coverage → look up the Genie feature browser, write or contribute a parser, (b) empty output → returns empty dict / SchemaEmptyParserError, indicates command was understood but produced nothing on this device. 3 if both classes named without remediation. 1 if only one class. 0 otherwise."
+
+[[sections]]
+id = "learn-and-diff"
+title = "learn() + diff() — the killer feature"
+body_anchor = "## Learn"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Explain what `device.learn('bgp')` does and why diff() is the most-asked pyATS interview feature."
+rubric = "Score 5 if mentions: (a) learn() abstracts CLI behind a feature model (e.g., bgp/ospf/interface), (b) returns a structured object, (c) diff() compares two snapshots and surfaces only changes, (d) interview value: pre/post-change validation. 3 if 3 of 4. 1 if 1-2. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "mcq"
+prompt = "Which two snapshots does pyATS diff() typically compare?"
+choices = [
+  "Two devices at the same time",
+  "Same device before and after a change window",
+  "Production vs staging",
+  "Two vendors",
+]
+answer = "Same device before and after a change window"
+
+[[cards]]
+id = "07-c1"
+deck = "07-pyats-genie-parse"
+front = "What's the difference between `parse()` and `learn()`?"
+back  = "parse() runs ONE command and returns a structured dict. learn() runs SEVERAL commands behind a feature model (bgp, ospf, interface, …) and returns a unified state object."
+
+[[cards]]
+id = "07-c2"
+deck = "07-pyats-genie-parse"
+front = "What's a feature in Genie?"
+back  = "A vendor-agnostic abstraction over a network protocol (bgp, ospf, vrf, interface, etc.). learn('bgp') hides the vendor-specific show commands and gives you one schema across IOS-XE, IOS-XR, NX-OS, Junos."
+
+[[cards]]
+id = "07-c3"
+deck = "07-pyats-genie-parse"
+front = "What's the canonical pre/post-change validation flow?"
+back  = "1. learn() the feature you're touching → pre-snapshot. 2. Apply the change. 3. learn() again → post-snapshot. 4. .diff(post) → set of additions/removals/modifications. 5. Assert the diff matches expected."
+
+[[cards]]
+id = "07-c4"
+deck = "07-pyats-genie-parse"
+front = "What's a pyATS Job?"
+back  = "A Python file that wires together one or more Tasks (test scripts). pyats run job <file>.py executes them with reporting."
+
+[[cards]]
+id = "07-c5"
+deck = "07-pyats-genie-parse"
+front = "What does pyats validate testbed do?"
+back  = "Lints a testbed YAML for required fields, credential reference resolution, and connectable devices. Run before every run to fail fast on inventory mistakes."
+
+[[cards]]
+id = "07-c6"
+deck = "07-pyats-genie-parse"
+front = "Where do parsers live in the genielibs source?"
+back  = "genielibs/pkgs/sdk-pkg/src/genie/libs/parser/<platform>/show_*.py — one parser per (platform, show command) pair, registered via @parser_metadata."
+
+[[cards]]
+id = "07-c7"
+deck = "interview-quickfire"
+front = "Why pyATS over textfsm/ntc-templates?"
+back  = "pyATS gives you parse + learn + diff in one toolchain, with vendor-agnostic feature abstractions. textfsm gives you parsing only. For pre/post validation pyATS is the standard answer."
+
+[[drills]]
+id = "07-d1"
+source_check = "learn-and-diff:1"
+description = "Parameterized: explain learn/diff for a different feature each time."
+fixtures = [
+  "BGP neighbor state across an HSRP failover",
+  "OSPF adjacencies across a config-replace operation",
+  "Interface counters across a 5-minute traffic generator run",
+]

@@ -1,0 +1,6 @@
+---
+data:
+  domain: lab.local
+  ntp_servers:
+    - 10.0.0.10
+    - 10.0.0.11

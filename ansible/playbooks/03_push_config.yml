@@ -1,0 +1,45 @@
+# Lesson 3 — Render and push a Jinja2-templated config snippet.
+#
+# What it does: uses templates/leaf_loopback.j2 to render a per-host loopback
+# stanza using inventory variables (loopback, asn, advertised_prefix), then
+# applies it via vtysh on FRR / config patch on SR Linux. Reports diff per host.
+#
+# This is the "push templated config to many devices" pattern that JDs ask for.
+#
+# What to look at: notice `--diff` output. That's idempotency: a no-op run
+# produces zero diff lines. Run twice in a row — second run should be silent.
+#
+# Try modifying: change the loopback prefix in the template; rerun. Watch
+# the diff. Then revert and rerun — should diff back to nothing.
+
+---
+- name: 03 — Render and push loopback template
+  hosts: leaves
+  gather_facts: false
+
+  tasks:
+    - name: Render loopback config from template
+      ansible.builtin.template:
+        src: ../../templates/leaf_loopback.j2
+        dest: "/tmp/loopback_{{ inventory_hostname }}.conf"
+      delegate_to: localhost
+      register: rendered
+
+    - name: Show rendered (first run only — for the curious)
+      run_once: true
+      ansible.builtin.command:
+        cmd: "cat /tmp/loopback_{{ groups['leaves'][0] }}.conf"
+      changed_when: false
+      register: sample
+    - ansible.builtin.debug:
+        var: sample.stdout_lines
+
+    - name: Push via vtysh (FRR)
+      when: ansible_network_os == 'linux'
+      ansible.builtin.shell: |
+        vtysh -f /etc/frr/loopback_pushed.conf
+      args:
+        executable: /bin/bash
+      register: push_out
+      changed_when: "'No such file' not in push_out.stderr"
+      failed_when: false  # learning lesson — not production-grade

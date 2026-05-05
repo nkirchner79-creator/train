@@ -1,0 +1,18 @@
+---
+collections:
+  - name: cisco.ios
+    version: ">=8.0.0"
+  - name: cisco.nxos
+    version: ">=7.0.0"
+  - name: arista.eos
+    version: ">=10.0.0"
+  - name: junipernetworks.junos
+    version: ">=9.0.0"
+  - name: nokia.srlinux
+    version: ">=0.5.0"
+  - name: ansible.netcommon
+    version: ">=7.0.0"
+  - name: ansible.utils
+    version: ">=5.0.0"
+  - name: community.general
+    version: ">=10.0.0"

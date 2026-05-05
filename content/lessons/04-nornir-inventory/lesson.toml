@@ -1,0 +1,69 @@
+slug = "04-nornir-inventory"
+title = "Nornir: inventory + filtered tasks"
+track = "netauto"
+tier = 2
+prereqs = ["01-netmiko-connect-read"]
+estimated_minutes = 30
+sources = ["ipspace:nornir-intro"]
+diagrams = ["04-nornir-overview.mmd"]
+
+[[sections]]
+id = "inventory"
+title = "Hosts, groups, defaults"
+body_anchor = "## Inventory"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Which YAML files form Nornir's SimpleInventory?"
+choices = [
+  "hosts.yaml + groups.yaml + defaults.yaml",
+  "inventory.yaml only",
+  "config.yaml + sites.yaml",
+  "nornir.toml",
+]
+answer = "hosts.yaml + groups.yaml + defaults.yaml"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What attribute on a Host object lets you filter by group membership?"
+answer = "groups"
+
+[[sections]]
+id = "tasks"
+title = "Tasks and filters"
+body_anchor = "## Tasks"
+
+[[sections.checks]]
+id = "1"
+kind = "regex"
+prompt = "Show the call that filters Nornir to hosts in group 'edge'."
+pattern = "nr\\.filter\\(.*groups?.*=.*['\"]edge['\"].*\\)|F\\(groups__contains=['\"]edge['\"]\\)"
+hint = "F(groups__contains='edge') or nr.filter(F(...))"
+
+[[cards]]
+id = "04-c1"
+deck = "04-nornir-inventory"
+front = "What's the difference between `data` and `connection_options` on a host?"
+back  = "data is arbitrary user metadata; connection_options is the per-driver auth/transport config (host, port, username, password, platform)."
+tags  = ["nornir", "tier2"]
+
+[[cards]]
+id = "04-c2"
+deck = "04-nornir-inventory"
+front = "What does nornir's Result object hold?"
+back  = "Per-host outcome — host, result payload, exception (if any), changed flag, severity_level, and a list of subtasks."
+tags  = ["nornir"]
+
+[[cards]]
+id = "04-c3"
+deck = "04-nornir-inventory"
+front = "What's the F() helper for?"
+back  = "Composable filter expressions over inventory attributes — F(groups__contains='edge') & F(platform='ios')."
+tags  = ["nornir"]
+
+[[drills]]
+id = "04-d1"
+source_check = "tasks:1"
+description = "Write the Nornir filter expression for: 'hosts in group edge AND platform ios AND not in maintenance'."

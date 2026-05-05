@@ -1,0 +1,10 @@
+flowchart LR
+    Y[testbed.yaml] -->|load| TB[Testbed obj]
+    TB --> D[Device]
+    D -->|parse 'show ver'| P[dict]
+    D -->|learn bgp| L1[bgp_pre]
+    Change[apply change] --> D
+    D -->|learn bgp| L2[bgp_post]
+    L1 --> X[diff]
+    L2 --> X
+    X --> R[change report]

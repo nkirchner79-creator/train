@@ -1,0 +1,119 @@
+slug = "08-netbox-source-of-truth"
+title = "NetBox as source of truth: drift detection"
+track = "netauto"
+tier = 2
+prereqs = ["06-rest-api-httpx"]
+estimated_minutes = 35
+sources = ["netboxlabs:netbox-learning"]
+diagrams = ["08-netbox-sot.mmd"]
+
+[[sections]]
+id = "concept"
+title = "What 'source of truth' means in practice"
+body_anchor = "## Concept"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "What's the canonical Source-of-Truth pattern in network automation?"
+choices = [
+  "Devices push state to a central log",
+  "An external system holds intended state; automation reconciles devices toward it",
+  "Operators edit a wiki that drives configs",
+  "Devices vote on truth using a consensus protocol",
+]
+answer = "An external system holds intended state; automation reconciles devices toward it"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's the term for the difference between intended (NetBox) and actual (device) state?"
+answer = "drift"
+
+[[sections]]
+id = "modeling"
+title = "Modeling: sites, devices, interfaces, IPs"
+body_anchor = "## Modeling"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Which NetBox object holds an interface's IP address?"
+choices = ["Device", "Interface", "IPAddress (with assigned_object pointing at the interface)", "Prefix"]
+answer = "IPAddress (with assigned_object pointing at the interface)"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's the NetBox object for grouping devices by physical location?"
+answer = "site"
+
+[[sections]]
+id = "drift"
+title = "Drift detection patterns"
+body_anchor = "## Drift"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Describe a drift-detection pipeline that uses NetBox + Nornir + Genie. 5 steps."
+rubric = "Score 5 if mentions: (a) pull intended from NetBox API, (b) gather actual via Nornir+Genie learn(), (c) normalize both into comparable schemas, (d) diff and emit per-object findings, (e) close-the-loop (alert/ticket/auto-remediate). 3 if 4 of 5. 1 if 2-3. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show the pynetbox query that returns all devices in role 'edge-router'."
+pattern = "nb\\.dcim\\.devices\\.filter\\(role=['\"]edge[\\-_]?router['\"]\\)|nb\\.dcim\\.devices\\.filter\\(role__name=['\"]edge[\\-_]?router['\"]\\)"
+hint = "nb.dcim.devices.filter(role='edge-router')"
+
+[[cards]]
+id = "08-c1"
+deck = "08-netbox-source-of-truth"
+front = "What does pynetbox give you over raw httpx against NetBox?"
+back  = "Object-oriented API: nb.dcim.devices.get(name='r1') returns a Device object with attribute access. Handles pagination, filtering syntax, custom fields, and bulk ops. Still REST under the hood."
+
+[[cards]]
+id = "08-c2"
+deck = "08-netbox-source-of-truth"
+front = "What does drift cost an organization in production?"
+back  = "Three real costs: (1) outages during change windows when the change assumes intended state that differs from actual; (2) compliance failure — PCI/HIPAA audits find undocumented configs the SoT can't explain; (3) downstream automation failure when Nornir/Ansible/IaC tools assume state that no longer exists."
+
+[[cards]]
+id = "08-c3"
+deck = "08-netbox-source-of-truth"
+front = "What's the typical drift cadence?"
+back  = "Continuous (every 5-15 min for critical state — interface admin status, reachability) plus daily (full config diff). Tag the timestamp on each object's `last_audited` custom field."
+
+[[cards]]
+id = "08-c4"
+deck = "08-netbox-source-of-truth"
+front = "What are the 7 NetBox drift types worth detecting?"
+back  = "1) interface admin status  2) IP address  3) VLAN trunk membership  4) hostname  5) device role  6) cable connectivity  7) BGP neighbor list (extension; not native NetBox SoT — implement via custom field or external SoT)."
+
+[[cards]]
+id = "08-c5"
+deck = "08-netbox-source-of-truth"
+front = "What's a webhook in NetBox and why does it matter for automation?"
+back  = "NetBox fires a POST to a configured URL on object create/update/delete. Used to trigger remediation pipelines (e.g., when a new device is created, kick off a provisioning job)."
+
+[[cards]]
+id = "08-c6"
+deck = "08-netbox-source-of-truth"
+front = "Name 3 SoT failure modes."
+back  = "1) Stale SoT — operators make manual device changes without updating NetBox; reality drifts, NetBox doesn't know.  2) Incomplete SoT — only core devices modeled, access layer absent; drift detection has blind spots.  3) Schema mismatch — SoT models interfaces but not sub-interfaces (or VLANs but not VRFs); drift goes undetected at unmodeled levels."
+
+[[cards]]
+id = "08-c7"
+deck = "interview-quickfire"
+front = "Why is NetBox preferred over a spreadsheet as SoT?"
+back  = "API-first (programmatic access), enforces relational integrity (you can't put an IP on a non-existent interface), versioned via change log, integrates with webhooks/Ansible/Nornir. Spreadsheets drift, NetBox refuses to."
+
+[[drills]]
+id = "08-d1"
+source_check = "drift:1"
+description = "Re-derive the drift pipeline for a different feature each time."
+fixtures = [
+  "VLAN trunk mismatch on 200 access switches",
+  "BGP neighbor count mismatch across edge routers",
+  "Interface MTU mismatch on a transit fabric",
+]

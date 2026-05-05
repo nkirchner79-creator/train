@@ -1,0 +1,58 @@
+# Containerlab topology — 3-node IPv4 BGP + 2-node OSPF with a multi-vendor twist.
+#
+#                    .-- spine1 (SR Linux) --.
+#                   /         |              \
+#              leaf1 (FRR) -- leaf2 (FRR) -- leaf3 (FRR, sonic-vs alt)
+#                   \         |              /
+#                    `-- mgmt (Linux jumphost — your pivot) -'
+#
+# All images here are freely pullable from public registries — no account/license
+# needed. Once you've done a few lessons, drop in Arista cEOS-lab via
+# `import-ceos.sh` and uncomment the arista nodes at the bottom.
+
+name: netauto-lab
+
+mgmt:
+  network: clab-netauto
+  ipv4-subnet: 172.31.10.0/24
+
+topology:
+  defaults:
+    env:
+      LAB_NAME: netauto-training
+
+  kinds:
+    nokia_srlinux:
+      image: ghcr.io/nokia/srlinux:latest
+    # Arista cEOS-lab — uncomment after running import-ceos.sh:
+    # arista_ceos:
+    #   image: ceos:4.32.2F
+
+  nodes:
+    spine1:
+      kind: nokia_srlinux
+      mgmt-ipv4: 172.31.10.11
+    leaf1:
+      kind: nokia_srlinux
+      mgmt-ipv4: 172.31.10.21
+    leaf2:
+      kind: nokia_srlinux
+      mgmt-ipv4: 172.31.10.22
+    leaf3:
+      kind: nokia_srlinux
+      mgmt-ipv4: 172.31.10.23
+
+    # ── Arista cEOS nodes — uncomment after import-ceos.sh ─────────────
+    # arista1:
+    #   kind: arista_ceos
+    #   mgmt-ipv4: 172.31.10.31
+    # arista2:
+    #   kind: arista_ceos
+    #   mgmt-ipv4: 172.31.10.32
+
+  links:
+    - endpoints: ["spine1:e1-1", "leaf1:e1-1"]
+    - endpoints: ["spine1:e1-2", "leaf2:e1-1"]
+    - endpoints: ["spine1:e1-3", "leaf3:e1-1"]
+    - endpoints: ["leaf1:e1-2", "leaf2:e1-2"]
+    - endpoints: ["leaf2:e1-3", "leaf3:e1-2"]

@@ -1,0 +1,16 @@
+---
+spines:
+  platform: nokia_srlinux
+  username: admin
+  password: NokiaSrl1!
+  port: 22
+
+leaves:
+  platform: linux
+  username: admin
+  password: admin
+  port: 22
+  connection_options:
+    netmiko:
+      extras:
+        device_type: linux

@@ -1,0 +1,89 @@
+slug = "02-textfsm-structured-output"
+title = "TextFSM + ntc-templates: structured CLI output"
+track = "netauto"
+tier = 1
+prereqs = ["01-netmiko-connect-read"]
+estimated_minutes = 30
+sources = ["ipspace:textfsm-howto"]
+diagrams = ["02-textfsm-flow.mmd"]
+
+[[sections]]
+id = "intro"
+title = "Why parse, not regex-by-hand"
+body_anchor = "## Intro"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "What does the `use_textfsm=True` argument to send_command do?"
+choices = [
+  "Strip ANSI codes",
+  "Apply the matching ntc-template and return list-of-dicts",
+  "Send the command in NETCONF",
+  "Disable paging",
+]
+answer = "Apply the matching ntc-template and return list-of-dicts"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "Where do ntc-template files live in the package?"
+answer = "ntc_templates/templates/"
+
+[[sections]]
+id = "authoring"
+title = "Authoring a new template"
+body_anchor = "## Authoring"
+
+[[sections.checks]]
+id = "1"
+kind = "regex"
+prompt = "Write a TextFSM Value line that captures a hostname (alphanumeric + hyphen)."
+pattern = "^Value\\s+\\w+\\s+\\(\\[A-Za-z0-9\\\\-\\]\\+\\)$"
+hint = "Format: Value Name (regex)"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What file maps a (platform, command) pair to a template filename?"
+answer = "index"
+
+[[cards]]
+id = "02-c1"
+deck = "02-textfsm-structured-output"
+front = "What does TextFSM stand for?"
+back  = "Text Finite State Machine — a state machine over regex patterns that yields rows of named values."
+tags  = ["textfsm", "tier1"]
+
+[[cards]]
+id = "02-c2"
+deck = "02-textfsm-structured-output"
+front = "What is the relationship between TextFSM and ntc-templates?"
+back  = "ntc-templates is a curated library of TextFSM templates indexed by (platform, command). TextFSM is the engine that runs them."
+tags  = ["textfsm"]
+
+[[cards]]
+id = "02-c3"
+deck = "02-textfsm-structured-output"
+front = "What's the index file's first column?"
+back  = "Template filename (the .textfsm) — the rest are platform regex, command regex, etc."
+tags  = ["textfsm"]
+
+[[cards]]
+id = "02-c4"
+deck = "02-textfsm-structured-output"
+front = "What does Value Filldown do?"
+back  = "Carries the most recent capture forward across rows that don't re-match — useful for repeating section headers."
+tags  = ["textfsm"]
+
+[[cards]]
+id = "02-c5"
+deck = "02-textfsm-structured-output"
+front = "When use_textfsm=True returns a string instead of list, what does that mean?"
+back  = "No matching template was found; Netmiko falls back to the raw output."
+tags  = ["textfsm"]
+
+[[drills]]
+id = "02-d1"
+source_check = "authoring:1"
+description = "Re-author the hostname Value line from scratch on a different vendor (e.g. Junos hostname format)."

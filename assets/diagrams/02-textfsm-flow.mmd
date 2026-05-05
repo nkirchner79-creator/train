@@ -1,0 +1,8 @@
+flowchart TB
+    A[CLI text] --> B[TextFSM engine]
+    B --> C{Template match?}
+    C -->|yes, by index| D[Apply Value rules]
+    D --> E[Yield row]
+    E --> B
+    C -->|no| F[Return raw string]
+    D --> G[(list of dicts)]

@@ -1,0 +1,18 @@
+flowchart TB
+    vBond[vBond<br/>Orchestrator]
+    vSmart[vSmart<br/>Control / OMP]
+    vManage[vManage<br/>NMS]
+    subgraph Branch1
+      vE1[vEdge / cEdge 1]
+    end
+    subgraph Branch2
+      vE2[vEdge / cEdge 2]
+    end
+    vBond -->|onboard| vE1
+    vBond -->|onboard| vE2
+    vSmart -->|OMP TLV| vE1
+    vSmart -->|OMP TLV| vE2
+    vManage -->|NETCONF templates| vE1
+    vManage -->|NETCONF templates| vE2
+    vE1 ===|IPsec / TLOC color: biz-internet| vE2
+    vE1 ===|IPsec / TLOC color: mpls| vE2

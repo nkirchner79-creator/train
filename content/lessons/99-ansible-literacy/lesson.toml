@@ -1,0 +1,74 @@
+slug = "99-ansible-literacy"
+title = "Ansible network automation: literacy only"
+track = "netauto"
+tier = 1
+prereqs = []
+estimated_minutes = 20
+sources = ["ipspace:ansible-abandoned-2025"]
+diagrams = []
+
+[[sections]]
+id = "context"
+title = "Why this lesson is literacy-only"
+body_anchor = "## Context"
+
+[[sections.checks]]
+id = "1"
+kind = "short"
+prompt = "What date did Pepelnjak publish 'Ansible abandoned for network automation'?"
+answer = "December 16, 2025"
+hint = "Late 2025, ipspace blog."
+
+[[sections.checks]]
+id = "2"
+kind = "mcq"
+prompt = "Which Ansible release broke many community network modules?"
+choices = ["ansible-core 2.15", "ansible-core 2.17", "ansible-core 2.19", "ansible-core 2.21"]
+answer = "ansible-core 2.19"
+
+[[sections]]
+id = "interview"
+title = "What you need to be able to say in interviews"
+body_anchor = "## Interview"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "An interviewer asks: 'Why isn't Ansible your first choice for network automation in 2026?' Give a 3-sentence answer."
+rubric = "Score 5 if mentions: (a) community module quality regressed in 2025, (b) idempotency gaps in resource modules vs full-config replace, (c) where Ansible still wins (orchestration across non-network systems / AWX integration). 3 if 2 of those, 1 if 1, 0 otherwise."
+
+[[cards]]
+id = "99-c1"
+deck = "ansible-literacy"
+front = "What's still alive in Ansible network modules as of 2026?"
+back  = "ios_config (raw config push), Junos junos_config, EOS eos_config, NX-OS nxos_config — the resource-module abstractions are the abandoned half."
+
+[[cards]]
+id = "99-c2"
+deck = "ansible-literacy"
+front = "What's the resource-module pattern Ansible promised but couldn't deliver?"
+back  = "Per-feature modules like ios_interfaces, ios_ospfv2 that read state, compute diff, and merge/replace declaratively. Maintenance cost across vendors made them brittle; community pulled support."
+
+[[cards]]
+id = "99-c3"
+deck = "ansible-literacy"
+front = "When would you still reach for Ansible on a network project?"
+back  = "Cross-system orchestration (network + Linux hosts + cloud + ITSM), AWX/Tower governance/RBAC, when the team's skill base is Ansible-only, or when the lift-and-shift target is already Ansible."
+
+[[cards]]
+id = "99-c4"
+deck = "ansible-literacy"
+front = "Why does idempotency matter and why is it harder for network configs than for Linux?"
+back  = "Linux state is filesystem + processes; declarative tools converge by re-running. Network state is a vendor-specific running-config string; computing 'is this already applied?' requires per-vendor parsing — the gap that broke resource modules."
+
+[[cards]]
+id = "99-c5"
+deck = "ansible-literacy"
+front = "What are the 2026 alternatives to Ansible network modules?"
+back  = "NAPALM (replace+commit, multi-vendor), Nornir (Python orchestration), scrapli (modern SSH), pyATS (test framework), Terraform (cloud + some network providers), Batfish (validation)."
+
+[[cards]]
+id = "99-c6"
+deck = "ansible-literacy"
+front = "What's the core Pepelnjak thesis from Dec-2025?"
+back  = "Network automation community lost the will to maintain Ansible's resource-module ecosystem; templated config workflows regressed in quality. He recommends hand-built Python (Netmiko/Nornir/NAPALM) or NETCONF/RESTCONF over abandoned abstractions."

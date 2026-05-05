@@ -1,0 +1,42 @@
+# Network automation training — Python deps
+# Pinned to versions current as of 2026-05; bump when new majors land.
+
+# Layer 1 — connections
+netmiko>=4.4
+ncclient>=0.6.16
+scrapli[paramiko]>=2025.1.30
+scrapli-netconf>=2025.1.30
+
+# Layer 2 — translation/parsing
+napalm>=5.0
+ntc-templates>=4.0
+textfsm>=1.1
+jinja2>=3.1
+
+# Layer 3 — orchestration (Python side)
+nornir>=3.4
+nornir-netmiko>=1.0
+nornir-napalm>=0.5
+nornir-utils>=0.2
+nornir-jinja2>=0.2
+
+# REST/RESTCONF
+requests>=2.32
+httpx>=0.27
+
+# Dev / quality
+ruff>=0.6
+ipython>=8
+rich>=13
+pyyaml>=6
+
+# nettrain app (added 2026-05-05)
+anthropic>=0.40
+supermemo2>=3.0
+simpleaudio>=1.0.4
+genanki>=0.13
+python-frontmatter>=1.1
+click>=8.1
+pytest>=8
+pytest-mock>=3.14
+pytest-json-report>=1.5

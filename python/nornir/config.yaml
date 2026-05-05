@@ -1,0 +1,16 @@
+# Nornir runtime config — points at inventory files and sets concurrency.
+inventory:
+  plugin: SimpleInventory
+  options:
+    host_file: "python/nornir/hosts.yaml"
+    group_file: "python/nornir/groups.yaml"
+    defaults_file: "python/nornir/defaults.yaml"
+
+runner:
+  plugin: threaded
+  options:
+    num_workers: 10
+
+logging:
+  enabled: true
+  level: WARN

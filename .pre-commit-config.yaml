@@ -1,0 +1,39 @@
+# Pre-commit hooks — run these on every `git commit` to keep the repo clean.
+# Install once with: pre-commit install
+# Run on the whole repo manually: pre-commit run --all-files
+
+repos:
+  # Python lint + format (ruff replaces black + flake8 + isort)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  # YAML structure
+  - repo: https://github.com/adrienverge/yamllint.git
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        args: [-c=.yamllint, -s]
+
+  # Ansible playbook + role best practices
+  - repo: https://github.com/ansible/ansible-lint.git
+    rev: v24.9.2
+    hooks:
+      - id: ansible-lint
+        files: ansible/.+\.(yml|yaml)$
+        args: [--profile=basic]
+
+  # Generic file hygiene
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--unsafe]   # containerlab uses tags ansible-lint doesn't know
+      - id: check-added-large-files
+        args: [--maxkb=1024]
