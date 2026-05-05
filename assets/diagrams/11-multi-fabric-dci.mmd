@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph "DC-A (ASN 65001)"
+      LA[leaves]
+      SA[spines]
+      BLA1[BL-A1]
+      BLA2[BL-A2]
+      LA --- SA
+      SA --- BLA1
+      SA --- BLA2
+    end
+    subgraph "WAN / DCI"
+      W[MPLS or<br/>IP transit]
+    end
+    subgraph "DC-B (ASN 65002)"
+      LB[leaves]
+      SB[spines]
+      BLB1[BL-B1]
+      BLB2[BL-B2]
+      LB --- SB
+      SB --- BLB1
+      SB --- BLB2
+    end
+    BLA1 ===|"MP-BGP l2vpn evpn<br/>RT rewriting<br/>selective tenant extension"| W
+    BLA2 ===|MP-BGP| W
+    W ===|MP-BGP| BLB1
+    W ===|MP-BGP| BLB2

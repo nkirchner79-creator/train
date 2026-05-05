@@ -1,0 +1,11 @@
+flowchart LR
+    HA[Server A<br/>VLAN 100<br/>tenant-A]
+    HB[Server B<br/>VLAN 200<br/>tenant-A]
+    LA[leaf-A<br/>has VLAN 100]
+    LB[leaf-B<br/>has VLAN 200]
+    HA -->|frame| LA
+    LA -->|"L3 lookup<br/>tenant-A VRF"| LA
+    LA -->|"encap VNI=50000<br/>(L3VNI)<br/>inner src=A-router-MAC<br/>inner dst=B-router-MAC"| Spine
+    Spine -->|underlay route| LB
+    LB -->|"decap → tenant-A VRF<br/>look up B in VLAN 200<br/>route into local L2VNI 10200"| LB
+    LB -->|frame| HB

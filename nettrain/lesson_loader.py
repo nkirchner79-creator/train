@@ -17,8 +17,8 @@ def _validate(data: dict, path: Path) -> None:
     for key in ("slug", "title", "track", "tier"):
         if key not in data:
             raise LessonValidationError(f"{path}: missing required field '{key}'")
-    if data["track"] not in ("netauto", "sdwan"):
-        raise LessonValidationError(f"{path}: track must be netauto|sdwan")
+    if data["track"] not in ("netauto", "sdwan", "evpn"):
+        raise LessonValidationError(f"{path}: track must be netauto|sdwan|evpn")
     if not (1 <= int(data["tier"]) <= 4):
         raise LessonValidationError(f"{path}: tier must be 1..4")
 

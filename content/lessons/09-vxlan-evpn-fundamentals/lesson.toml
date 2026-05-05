@@ -1,0 +1,202 @@
+slug = "09-vxlan-evpn-fundamentals"
+title = "VXLAN encapsulation + EVPN control plane"
+track = "evpn"
+tier = 2
+prereqs = []
+estimated_minutes = 60
+sources = [
+  "arista:evpn-deployment-guide",
+  "cisco:nxos-vxlan-bgp-evpn",
+  "juniper:evpn-vxlan-solution",
+  "rfc:7348", "rfc:7432", "rfc:8365",
+]
+diagrams = ["09-vxlan-encap.mmd", "09-evpn-route-types.mmd"]
+
+[[sections]]
+id = "data-plane"
+title = "VXLAN data plane: encap, MTU, BUM, VTEP placement"
+body_anchor = "## Data plane"
+
+[[sections.checks]]
+id = "1"
+kind = "regex"
+prompt = "What's the destination UDP port for VXLAN per RFC 7348?"
+pattern = "\\b4789\\b"
+hint = "Linux kernel default; some legacy Cisco still uses 8472."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "Total bytes of overhead VXLAN adds to an Ethernet frame (outer Eth + outer IP + UDP + VXLAN header)?"
+answer = "50"
+hint = "14 + 20 + 8 + 8."
+
+[[sections.checks]]
+id = "3"
+kind = "llm"
+prompt = "Why is fabric MTU 9216, not 9000? Why not 1500 + 50 = 1550?"
+rubric = "Score 5 if mentions: (a) jumbo frame is 9000 inner payload — fabric must accommodate inner-jumbo + 50-byte overhead, hence 9216 minimum; (b) MTU mismatches silently black-hole large flows when DF bit is set, breaking PMTUD because routers along path may not return ICMP unreachable for tunnel-encapsulated traffic; (c) 1550 leaves zero margin for any future encap (e.g., MPLSoUDP segmentation, security tags, 802.1ad). 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "4"
+kind = "llm"
+prompt = "Two methods to handle BUM (broadcast/unknown-unicast/multicast) traffic across a VXLAN fabric. Which would you choose for a new design and why?"
+rubric = "Score 5 if mentions: (a) PIM-SM with one multicast group per VNI (or shared groups), needs underlay PIM, scales control-plane state with VNI count, hyperscalers ran from this; (b) ingress replication / head-end replication, EVPN Type 3 routes tell each VTEP which other VTEPs share the VNI, leaf does N-1 unicast copies; (c) recommendation: ingress replication for greenfield because no underlay multicast complexity, despite the fanout cost. 3 if both methods named without recommendation. 1 if only one. 0 otherwise."
+
+[[sections]]
+id = "control-plane"
+title = "EVPN: BGP l2vpn evpn, RD/RT, route types"
+body_anchor = "## Control plane"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "Which BGP address family carries EVPN routes?"
+choices = ["ipv4 unicast", "vpnv4 unicast", "l2vpn evpn", "l2vpn vpls"]
+answer = "l2vpn evpn"
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's the EVPN route type for a host MAC/IP advertisement?"
+answer = "type 2"
+
+[[sections.checks]]
+id = "3"
+kind = "llm"
+prompt = "Map all 5 main EVPN route types to their function. Then say which one delivers external prefix routes (e.g., a default route from a border leaf into the fabric)."
+rubric = "Score 5 if names: Type 1 = Ethernet Auto-Discovery (multi-homing), Type 2 = MAC/IP advertisement (host learning), Type 3 = Inclusive Multicast Ethernet Tag (ingress-replication setup), Type 4 = Ethernet Segment route (DF election), Type 5 = IP Prefix (subnet/external routes). External prefixes use Type 5. 3 if 4 of 5 + correct answer for external. 1 if 2-3 named correctly. 0 otherwise."
+
+[[sections.checks]]
+id = "4"
+kind = "llm"
+prompt = "Walk the lifecycle of a single host coming online. What does the local leaf do, what does it advertise, and what does a remote leaf install?"
+rubric = "Score 5 if mentions: (a) local leaf learns MAC via standard L2 learning when host sends first frame; (b) leaf snoops ARP/GARP/ND to learn MAC↔IP binding; (c) leaf originates EVPN Type 2 route with VNI, MAC, IP, RD, RT, MAC-mobility seq=0; (d) spine RR reflects the route; (e) remote leaves import the RT, install MAC↔VTEP mapping in VXLAN forwarding table, install ARP entry for suppression. 3 if 3-4 steps correct. 1 if 1-2. 0 otherwise."
+
+[[sections]]
+id = "rt-rd"
+title = "Route-Distinguisher / Route-Target schemes"
+body_anchor = "## RT/RD schemes"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Compare auto-derived vs manual RT/RD. When would you override the defaults?"
+rubric = "Score 5 if mentions: (a) auto-derive: RD = router-id:VNI, RT = AS:VNI — works fine in single-AS or where every leaf shares VNI numbering; (b) failure mode: cross-fabric stitching where two fabrics use the same VNI but different ASNs — auto-RTs won't match across boundary; (c) override needed: when stitching at DCI, when ASNs vary per-rack (RFC 7938), when migrating from MPLS-VPN. 3 if a + b. 1 if only a. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "Vendor that uses 'router bgp <ASN> / vlan-aware bundle' for service-tagged EVPN: Arista, Cisco, or Juniper?"
+answer = "juniper"
+hint = "Junos uses VLAN-aware bundle for trunked tenants; Cisco NX-OS uses 'evi' under each VLAN."
+
+[[sections]]
+id = "arp-suppression"
+title = "ARP suppression and MAC mobility"
+body_anchor = "## ARP suppression"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "How does ARP suppression actually work, and what's the most common failure mode you'd diagnose?"
+rubric = "Score 5 if mentions: (a) leaves cache MAC↔IP from Type 2 routes; when local host ARPs for a remote IP, leaf answers locally without flooding; (b) failure mode: mobility — when a VM migrates and the originating VTEP's ARP cache is stale, you get stale Type 2 routes and bad replies for several seconds until the new VTEP's higher-sequence advertisement wins; (c) workaround: tune mac-mobility timers, configure 'mac move secure' on Cisco / 'evpn duplicate-mac detection' on Arista. 3 if a + b. 1 if a only. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show the EVPN extended-community type that carries the MAC mobility sequence number (commonly seen in 'show bgp l2vpn evpn detail')."
+pattern = "(0x06|MAC[\\s-]?[Mm]obility|mac-mobility|extended[- ]community.*[Mm]obility)"
+hint = "Extended community subtype 0x06."
+
+[[cards]]
+id = "09-c1"
+deck = "09-vxlan-evpn-fundamentals"
+front = "What problem does the 24-bit VNI solve that the 12-bit VLAN tag couldn't?"
+back  = "12-bit gives 4,094 usable VLANs — single-rack-of-tenants in any multi-tenant DC. 24-bit gives 16.7M segments. Underlay/overlay separation also lets the same fabric carry many tenants without trunking VLANs end-to-end."
+
+[[cards]]
+id = "09-c2"
+deck = "09-vxlan-evpn-fundamentals"
+front = "Why does the source UDP port on VXLAN matter?"
+back  = "It carries inner-flow entropy. The egress hash per RFC 7348 is computed from the inner 5-tuple, so two flows between the same VTEP pair land on different ECMP paths in the underlay. Switches with poor entropy (early Trident2) caused ECMP polarization — symptom: spine X carries 80% of traffic."
+
+[[cards]]
+id = "09-c3"
+deck = "09-vxlan-evpn-fundamentals"
+front = "What's a VTEP's 'source-interface' or 'NVE source-interface' in production?"
+back  = "Always a loopback on the leaf. Loopback IP gets advertised into the underlay so other leaves can reach it. Multi-link redundancy survives uplink loss. Anycast loopback (same IP on two leaves of an MLAG pair) is how Arista vPC/MLAG presents a single VTEP to the fabric."
+
+[[cards]]
+id = "09-c4"
+deck = "09-vxlan-evpn-fundamentals"
+front = "Difference between an L2VNI and an L3VNI?"
+back  = "L2VNI maps to a VLAN/bridge domain — carries L2 frames inside the encap. L3VNI maps to a VRF — carries routed traffic between VLANs in the same tenant. Symmetric IRB uses the L3VNI as the transit between L2VNIs on different leaves."
+
+[[cards]]
+id = "09-c5"
+deck = "09-vxlan-evpn-fundamentals"
+front = "Why does EVPN need a Route-Distinguisher (RD)?"
+back  = "BGP requires that two routes for the same NLRI be distinguishable. Two leaves can both advertise MAC X in VNI 10100 (multi-homing or duplicate). RD = (router-id:VNI) makes each advertisement unique end-to-end so BGP best-path runs correctly. RT controls import/export."
+
+[[cards]]
+id = "09-c6"
+deck = "09-vxlan-evpn-fundamentals"
+front = "Type 3 (IMET) — what does it accomplish?"
+back  = "Each VTEP advertises 'I am present in VNI X.' Other VTEPs build a head-end-replication list per VNI from these. When a frame requires BUM treatment, the source leaf sends N-1 unicast copies, one per remote VTEP in the IMET list. Replaces underlay multicast for BUM."
+
+[[cards]]
+id = "09-c7"
+deck = "09-vxlan-evpn-fundamentals"
+front = "What's the MAC-mobility extended-community and why does it exist?"
+back  = "Subtype 0x06, carries a sequence number. When a VM migrates to a new VTEP, that VTEP advertises the same MAC with seq+1; remote leaves prefer the higher-seq advertisement, eventually withdrawing the stale one. Without this, BGP best-path between equal-cost MAC routes would race based on update timing — non-deterministic mobility."
+
+[[cards]]
+id = "09-c8"
+deck = "09-vxlan-evpn-fundamentals"
+front = "Symmetric vs Asymmetric IRB — one-line difference."
+back  = "Asymmetric: ingress VTEP routes into destination L2VNI directly; every leaf needs every VLAN locally configured. Symmetric: ingress routes into a shared L3VNI; egress routes out of L3VNI into local L2VNI; leaves only configure VLANs they actually serve. Symmetric scales; asymmetric doesn't."
+
+[[cards]]
+id = "09-c9"
+deck = "09-vxlan-evpn-fundamentals"
+front = "Why is fabric MTU 9216 specifically?"
+back  = "Inner-jumbo (9000-byte payload) + 50-byte VXLAN overhead + safety margin. 9216 is the de facto vendor convention. Set it on every fabric link including cross-pod and DCI; a single 1500-MTU link silently black-holes large flows when DF=1."
+
+[[cards]]
+id = "09-c10"
+deck = "09-vxlan-evpn-fundamentals"
+front = "When does ARP suppression hurt instead of help?"
+back  = "When a host comes online and its first packet is to a destination whose Type 2 hasn't propagated yet. Local leaf has no ARP entry to suppress with, falls back to underlay flood (BUM). If you've disabled BUM expecting suppression to handle everything, the host stalls. Always allow at minimum a small BUM rate."
+
+[[cards]]
+id = "09-c11"
+deck = "09-vxlan-evpn-fundamentals"
+front = "How does Arista EOS configure the EVPN address family?"
+back  = "router bgp <ASN> / address-family evpn / neighbor <peer> activate. Combined with 'service-routing protocols model multi-agent' for the multi-protocol BGP daemon. Compare Cisco NX-OS: 'address-family l2vpn evpn / send-community extended' under each neighbor."
+
+[[cards]]
+id = "09-c12"
+deck = "interview-quickfire"
+front = "Why did the industry abandon flood-and-learn VXLAN with multicast?"
+back  = "Multicast state in the underlay scales linearly with VNI count — 5,000 tenants = 5,000 multicast groups in PIM-SM. PIM-SM operations are fragile (RP placement, RPF check, source registration). EVPN replaces flood-with-learn with explicit BGP advertisements; the underlay only needs to be a routed network, no PIM."
+
+[[drills]]
+id = "09-d1"
+source_check = "control-plane:4"
+description = "Walk the host-online lifecycle for different scenarios."
+fixtures = [
+  "Host connects to leaf-A; remote VTEP leaf-B has stale Type 2 from prior tenant",
+  "Host migrates from leaf-A to leaf-C (vMotion); both VTEPs see the same MAC briefly",
+  "Host on a multi-homed pair (leaf-A + leaf-B with shared ESI); first frame from a new MAC",
+]
+
+[[drills]]
+id = "09-d2"
+source_check = "data-plane:3"
+description = "Diagnose a fabric MTU problem from a given symptom."
+fixtures = [
+  "TCP transfers >2KB hang; small flows work; ping with df-bit size 8000 fails between leaves",
+  "iSCSI sessions reset every 5 minutes; intermittent reset of long-lived flows",
+  "vMotion hangs at 90% completion across racks but not within a rack",
+]

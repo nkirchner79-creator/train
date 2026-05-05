@@ -1,0 +1,240 @@
+slug = "11-leaf-spine-architect"
+title = "Leaf-spine fabric: architect-grade design decisions"
+track = "evpn"
+tier = 3
+prereqs = ["09-vxlan-evpn-fundamentals", "10-symmetric-irb-tenant-routing"]
+estimated_minutes = 70
+sources = [
+  "rfc:7938",
+  "arista:universal-cloud-network",
+  "facebook:f16-fabric",
+  "cumulus:vxlan-design-guide",
+]
+diagrams = ["11-clos-topology.mmd", "11-multi-fabric-dci.mmd"]
+
+[[sections]]
+id = "topology"
+title = "Folded Clos: why this shape, this many spines"
+body_anchor = "## Topology"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Why is leaf-spine specifically a 'folded Clos'? What's being folded, and what property does it inherit from the original Clos?"
+rubric = "Score 5 if mentions: (a) Charles Clos's 1953 telephone-switching paper described a 3-stage non-blocking switching fabric: ingress, middle, egress; (b) data-center version 'folds' the ingress and egress into the same physical device — a leaf is both ingress and egress; (c) the inheritance: a Clos with sufficient middle-stage switches is non-blocking — every input can reach every output without contention. Folded leaf-spine is the same: every leaf reaches every leaf via any spine, no contention beyond per-link rate. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "In a 2-tier leaf-spine, how many hops between any two servers (assuming they're on different leaves)?"
+answer = "2"
+hint = "Server → leaf → spine → leaf → server. 2 switches in the path = 2 hops."
+
+[[sections]]
+id = "sizing"
+title = "Sizing math: spine count, oversubscription, capacity"
+body_anchor = "## Sizing"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "I have 50 racks, 24 servers per rack at 25 Gbps, and I want 3:1 oversubscription at the leaf. Spines are 32-port 100G. How many spines do I need, and how many spine uplinks per leaf?"
+rubric = "Score 5 if computes: (a) per-rack server bandwidth = 24×25 = 600 Gbps; (b) target leaf uplink = 600 / 3 = 200 Gbps = 2× 100G uplinks per leaf; (c) every leaf connects to every spine = needs (number of spines) ≤ (uplinks per leaf) — so 2 spines minimum from oversubscription math; (d) but failure-domain math: with 2 spines, losing one halves your bandwidth. Recommended: 4 spines, each leaf with 4× 100G = 400 Gbps uplink (1.5:1 oversubscription, room for 1-spine-fail). 3 if (a)+(b) correct; 1 if only (a). 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "llm"
+prompt = "What does 'non-blocking spine' mean and why is it the design rule?"
+rubric = "Score 5 if mentions: (a) every spine port runs at line rate — no oversubscription on the spine itself; (b) consequence: oversubscription lives at the leaf (where you can choose your ratio) and the spine never throttles east-west traffic; (c) sizing rule: spine port count × spine port speed >= sum of all leaf uplink bandwidth. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "3"
+kind = "regex"
+prompt = "Show the BGP config knob that lets eBGP install ECMP paths even when AS-paths differ in their AS numbers (per RFC 7938)."
+pattern = "(bestpath as-path multipath-relax|allow-multiple-as|multipath multiple-as)"
+hint = "Cisco/Arista: 'bestpath as-path multipath-relax'. Juniper: 'multipath multiple-as'."
+
+[[sections]]
+id = "asn-scheme"
+title = "ASN scheme: per-rack, per-pod, single-AS"
+body_anchor = "## ASN scheme"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Compare per-rack ASN, per-pod ASN, and single-AS-with-route-reflectors. Which would you pick for a 50-rack greenfield, and why?"
+rubric = "Score 5 if mentions: (a) per-rack: each leaf gets unique private ASN, eBGP everywhere — clean ECMP with multipath-relax, but ASN management is the operational tax; doesn't scale beyond ~64K racks (private-ASN range); (b) per-pod: leaves in a rack-pair share an ASN (MLAG pair); spines another ASN — fewer ASNs to manage but you lose some failure-domain visibility; (c) single-AS iBGP with route-reflectors: spines are RRs, leaves are clients — simplest config but iBGP has full-mesh-without-RR pitfall; doesn't fit FB/Google scale; (d) recommendation for 50 racks: per-rack with 4-byte private ASNs (64512-65534 range, or 32-bit ASNs for room). 3 if 3 of 4. 1 if 1-2. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show the BGP config that uses 4-byte ASNs for per-rack leaf assignment."
+pattern = "(router bgp\\s+(420[0-9]{7}|65[0-9]{3,4})|local-as\\s+(420[0-9]{7}|65[0-9]{3,4}))"
+hint = "Private 16-bit: 64512-65534 (1023 ASNs). 4-byte private: 4200000000-4294967294 (94M ASNs). Use the 4-byte range for big fabrics."
+
+[[sections]]
+id = "ecmp-entropy"
+title = "ECMP, hash polarization, and what to do"
+body_anchor = "## ECMP entropy"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "What is ECMP polarization, why does it happen in a multi-tier fabric, and what's the fix?"
+rubric = "Score 5 if mentions: (a) when two switches use the same hash algorithm + same input fields, traffic that hashed to spine X at the first tier deterministically hashes to the SAME spine X at any super-spine — output paths concentrate; (b) cause: in a multi-fabric / super-spine design, if every box uses default 5-tuple hash and same seed, you get correlated decisions; (c) fix: per-switch unique hash seed (often via 'load-balance hash-seed <unique>'), enable Layer-4 hashing, ensure UDP source-port entropy is healthy on encap (VXLAN's job). 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's the term for a leaf that connects to fewer spines than peers do, creating asymmetric uplink capacity?"
+answer = "underprovisioned"
+hint = "Or 'asymmetric leaf' / 'unbalanced uplinks'. The cure is to add uplinks or remove the leaf."
+
+[[sections]]
+id = "failure-domains"
+title = "Failure domains and blast radius"
+body_anchor = "## Failure domains"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Rank the failure domains in a multi-fabric DC from smallest to largest blast radius. For each, what fails when it goes?"
+rubric = "Score 5 if mentions all 5 in order: (a) single link — re-converged ECMP; one link's worth of bandwidth lost; (b) single leaf — one rack of servers offline; (c) single spine — 1/N of east-west bandwidth lost; no servers down; (d) single super-spine / fabric border — connectivity between fabrics; (e) full fabric — worst case for that DC, requires multi-fabric or multi-DC for survival. 3 if 4 of 5 in correct order. 1 if 1-2. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "llm"
+prompt = "When do you graduate from a single-fabric design to multi-fabric (or super-spine), and what triggers the decision?"
+rubric = "Score 5 if mentions: (a) physical scale — when leaf count exceeds spine port count (e.g., spine has 64 100G ports = 64 leaves max, beyond which you need a super-spine or split fabric); (b) failure-domain risk — when a single fabric outage is unacceptable (regulated tenants, financial workloads), split fabrics give isolation; (c) site/DC boundary — multi-DC requires multi-fabric since each DC has its own underlay; (d) policy isolation — different security zones get different fabrics. 3 if 2 of 4. 1 if 1. 0 otherwise."
+
+[[sections]]
+id = "dci"
+title = "Multi-fabric and DCI"
+body_anchor = "## Multi-fabric and DCI"
+
+[[sections.checks]]
+id = "1"
+kind = "mcq"
+prompt = "What's the standard technology for stretching EVPN across two data centers in 2026?"
+choices = [
+  "OTV (Overlay Transport Virtualization)",
+  "VPLS",
+  "EVPN multi-fabric stitching at border leaves with MP-BGP between sites",
+  "L2 over MPLS-VPN",
+]
+answer = "EVPN multi-fabric stitching at border leaves with MP-BGP between sites"
+hint = "OTV is dead. VPLS is legacy. EVPN-to-EVPN inter-fabric is the modern answer."
+
+[[sections.checks]]
+id = "2"
+kind = "llm"
+prompt = "Explain 'route-target rewriting' at the DCI boundary. Why is it sometimes necessary?"
+rubric = "Score 5 if mentions: (a) two fabrics auto-derive RTs from local AS:VNI — `65001:10100` vs `65002:10100` — won't import each other; (b) RT rewriting on the DCI border re-stamps incoming routes with the local fabric's RT, or strips the AS portion to use a static well-known RT for cross-fabric tenants; (c) policy benefit: lets you control which tenants extend across the DCI (some tenants live in one fabric only). 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[cards]]
+id = "11-c1"
+deck = "11-leaf-spine-architect"
+front = "Folded Clos in one sentence."
+back  = "A 3-stage Clos fabric with ingress and egress stages folded into the same physical device, leaving a 2-tier fabric where every leaf connects to every spine and every server is exactly 2 switch hops from every other server (in the same fabric)."
+
+[[cards]]
+id = "11-c2"
+deck = "11-leaf-spine-architect"
+front = "Why is the spine non-blocking and the leaf where oversubscription lives?"
+back  = "Spine ports all run at line rate (every spine port carries one leaf's full link, no contention). Leaf has more downlink (server-facing) capacity than uplink (spine-facing) — that ratio is your oversubscription. Spine count × spine port speed = your fabric's east-west capacity ceiling."
+
+[[cards]]
+id = "11-c3"
+deck = "11-leaf-spine-architect"
+front = "Common oversubscription ratios: 3:1, 2:1, 1.5:1. When do you pick each?"
+back  = "3:1 — general server racks (web, app, container hosts). Most workloads' east-west burst doesn't sustain. 2:1 — storage racks, distributed-DB racks where east-west is heavier. 1.5:1 or 1:1 (non-blocking) — HFT, AI/ML training clusters, heavy distributed compute. Cost scales with the inverse: 1:1 needs twice the uplink hardware vs 2:1."
+
+[[cards]]
+id = "11-c4"
+deck = "11-leaf-spine-architect"
+front = "RFC 7938 in one line."
+back  = "BGP-only data-center fabric with eBGP per-rack ASN. Defines the sizing math, multipath-relax knob, and operational pattern that hyperscalers (Facebook, Google, AWS) standardized in 2014-2016."
+
+[[cards]]
+id = "11-c5"
+deck = "11-leaf-spine-architect"
+front = "Why eBGP between leaf and spine instead of iBGP?"
+back  = "ECMP. eBGP installs all paths with equal AS-path length naturally (with multipath-relax). iBGP requires either full mesh or route-reflectors, and ECMP works but requires extra knobs. eBGP also gives you ASN-level fault isolation: a leaf misbehaving doesn't poison spine routing because spine sees eBGP and uses standard import filters."
+
+[[cards]]
+id = "11-c6"
+deck = "11-leaf-spine-architect"
+front = "Sizing rule of thumb: spine count vs failure tolerance."
+back  = "N spines means losing one removes 1/N of east-west bandwidth. For N=4, single-spine failure = 25% capacity loss (acceptable for most). For N=2, failure = 50% (rough). Hyperscalers run N=8 or N=16; enterprise typical is N=4."
+
+[[cards]]
+id = "11-c7"
+deck = "11-leaf-spine-architect"
+front = "What's BGP unnumbered (Cumulus/FRR style)?"
+back  = "Use IPv6 link-local for BGP peering on fabric links — no IPv4 P2P addressing. eBGP session uses interface name as peer identifier. Loopbacks still carry IPv4 reachability for VTEP source. Massively reduces address management; FRR and modern Arista/Cisco support it."
+
+[[cards]]
+id = "11-c8"
+deck = "11-leaf-spine-architect"
+front = "Why does ECMP polarization matter at scale?"
+back  = "In a multi-tier fabric (super-spine or multi-fabric), if every switch uses the same hash algorithm and inputs, traffic that hashed to spine X at tier 1 deterministically hashes to the same path at tier 2 — concentrates load. Fix: per-device hash seed randomization, ensure inner-flow entropy via VXLAN UDP source port."
+
+[[cards]]
+id = "11-c9"
+deck = "11-leaf-spine-architect"
+front = "Why never put border-leaf function on a spine?"
+back  = "Spine = pure underlay routing, replaceable, minimal config. Border = tenant-policy, BGP to WAN, EVPN-aware. Conflating them means spine maintenance becomes tenant outage; spine misconfig becomes WAN outage. Border-leaves connect to spines like any other leaf."
+
+[[cards]]
+id = "11-c10"
+deck = "11-leaf-spine-architect"
+front = "Difference between super-spine and multi-fabric?"
+back  = "Super-spine: 3-tier topology (leaf-spine-superspine). One administrative fabric, EVPN extends across all of it. Practical scale ~few thousand racks. Multi-fabric: multiple independent leaf-spine fabrics, each with its own underlay/EVPN. Inter-fabric connectivity via DCI border-leaves running EVPN-to-EVPN stitching. Better failure isolation; more operational overhead."
+
+[[cards]]
+id = "11-c11"
+deck = "11-leaf-spine-architect"
+front = "Why would an architect deliberately choose multi-fabric over super-spine?"
+back  = "Failure-domain isolation. A super-spine outage takes down everything. Multi-fabric has independent control planes — fabric A's EVPN bug doesn't crash fabric B. Also: regulatory boundaries (PCI tenant in fabric A, dev tenant in fabric B), site/DC boundaries (each DC is naturally a fabric), and progressive rollout (test new fabric architecture in fabric C before retrofitting A and B)."
+
+[[cards]]
+id = "11-c12"
+deck = "11-leaf-spine-architect"
+front = "BFD timer settings for fabric links — typical values?"
+back  = "150ms × 3 multiplier = 450ms detection (aggressive but works on hardware-offloaded BFD). 1s × 3 = 3s for software-only BFD or WAN-style links. Hardware-offload + sub-second is the design assumption for in-fabric; the underlay should detect and reconverge sub-second on link failure."
+
+[[cards]]
+id = "11-c13"
+deck = "interview-quickfire"
+front = "Sizing question: 50 racks, 600 Gbps per rack, 3:1 oversubscription, 4 spines. How much fabric east-west bandwidth?"
+back  = "Per-leaf uplink = 600/3 = 200 Gbps, distributed across 4 spines = 50 Gbps per leaf-to-spine link minimum. Or with 100G uplinks: each leaf has 4×100G = 400G uplink (1.5:1 not 3:1). Total east-west capacity = 50 leaves × 200 Gbps = 10 Tbps minimum, more with 100G uplinks."
+
+[[drills]]
+id = "11-d1"
+source_check = "sizing:1"
+description = "Size the fabric for different scenarios."
+fixtures = [
+  "AI/ML training cluster: 100 racks, 8 GPUs/rack at 200 Gbps each, 1:1 oversubscription target",
+  "Storage tier: 30 racks, all-flash arrays at 25 Gbps × 12, 2:1 target, sustained read load",
+  "General web workload: 80 racks, 24×10G servers, 4:1 acceptable, cost-sensitive",
+]
+
+[[drills]]
+id = "11-d2"
+source_check = "asn-scheme:1"
+description = "Pick an ASN scheme for different scales and constraints."
+fixtures = [
+  "20-rack enterprise greenfield, 16-bit private ASNs available",
+  "500-rack hyperscale fabric, public-facing service tenants",
+  "Multi-fabric across 3 DCs with policy-isolation requirements",
+]
+
+[[drills]]
+id = "11-d3"
+source_check = "failure-domains:2"
+description = "Decide single-fabric vs multi-fabric for different drivers."
+fixtures = [
+  "Regulated PCI tenant must be physically isolated from non-PCI workloads",
+  "Active-active across two DCs separated by 100km dark fiber",
+  "Single 60-rack fabric outgrowing spine port count (32-port spines)",
+]

@@ -10,3 +10,6 @@
 [submodule "vendor/netbox-learning"]
 	path = vendor/netbox-learning
 	url = https://github.com/netboxlabs/netbox-learning.git
+[submodule "vendor/arista-avd"]
+	path = vendor/arista-avd
+	url = https://github.com/aristanetworks/avd.git

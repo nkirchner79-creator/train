@@ -1,0 +1,194 @@
+slug = "12-evpn-multihoming"
+title = "EVPN multi-homing: ESI, DF election, ESI-LAG"
+track = "evpn"
+tier = 3
+prereqs = ["09-vxlan-evpn-fundamentals", "10-symmetric-irb-tenant-routing"]
+estimated_minutes = 50
+sources = [
+  "rfc:7432",
+  "rfc:8584",
+  "arista:esi-lag",
+  "juniper:esi-lag",
+  "cisco:nxos-evpn-multihoming",
+]
+diagrams = ["12-esi-multihoming.mmd"]
+
+[[sections]]
+id = "esi"
+title = "Ethernet Segment Identifier (ESI)"
+body_anchor = "## ESI"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "What is an ESI, why is it 10 bytes, and how is it derived in practice?"
+rubric = "Score 5 if mentions: (a) ESI = Ethernet Segment Identifier, identifies a multi-homed link/LAG across the participating PE/VTEPs; (b) 10-byte field allows ESI types 0 (manual), 1 (LACP-derived), 2 (STP-derived), 3 (config-derived from MAC + key), 5 (auto-derived from CE LACP system-id); (c) production: most fabrics use ESI Type 0 with manually-assigned values OR ESI Type 5 auto-derived from the CE's LACP system MAC + port-key. ESI Type 1 (auto from local LACP) is the simplest for greenfield. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show a manually-configured ESI (10-byte format) on Arista or Cisco/Juniper. Pattern should match an ESI value."
+pattern = "(esi|ethernet-segment.*identifier).*([0-9a-fA-F]{2}[:.]){9}[0-9a-fA-F]{2}|esi\\s+[0-9a-fA-F]{1,4}([.:][0-9a-fA-F]{1,4}){4}"
+hint = "10 bytes, hex, colon-separated. e.g., 'esi 00:11:22:33:44:55:66:77:88:99'."
+
+[[sections]]
+id = "df-election"
+title = "Designated Forwarder election"
+body_anchor = "## DF election"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Why is DF election necessary in EVPN multi-homing? What goes wrong without it?"
+rubric = "Score 5 if mentions: (a) when a multi-homed CE is connected to two PEs, BUM (broadcast/unknown/multicast) traffic from the fabric reaches both PEs; without coordination, both forward to the CE and the CE sees duplicate frames; (b) DF election picks ONE PE per (ESI, EVI) to forward BUM to the CE; non-DF drops BUM toward the CE; (c) elects via Type 4 routes — each PE on the ESI advertises Type 4 with its loopback IP; lowest-IP-by-default wins (algorithm 0); RFC 8584 added more sophisticated algorithms (HRW, preference-based). 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "mcq"
+prompt = "Which BGP route type carries the ESI advertisement that drives DF election?"
+choices = ["Type 1", "Type 2", "Type 4", "Type 5"]
+answer = "Type 4"
+
+[[sections.checks]]
+id = "3"
+kind = "llm"
+prompt = "Compare RFC 7432 default (modulo) DF election vs RFC 8584 (HRW). Why did 8584 happen?"
+rubric = "Score 5 if mentions: (a) RFC 7432 default: PEs sorted by IP, each (ESI, EVI) hashed by VLAN-ID modulo number of PEs picks the index — but balancing is poor with few VLANs and the algorithm reshuffles when one PE leaves; (b) RFC 8584 HRW (Highest Random Weight, also called rendezvous hashing): minimizes reshuffling on PE membership change, gives better statistical balance; (c) preference-based (RFC 8584 algo 4): explicitly configurable weight per PE, useful for asymmetric multi-homing or maintenance windows. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections]]
+id = "active-modes"
+title = "Single-active vs all-active"
+body_anchor = "## Single-active vs all-active"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Compare single-active and all-active multi-homing modes. When would you pick each?"
+rubric = "Score 5 if mentions: (a) single-active: one PE in the ESI is active for unicast, others standby; failover is BGP-driven; used for L2 customer attachments where the CE doesn't support LAG (rare in DC, common in service-provider VPLS migrations); (b) all-active: all PEs forward unicast for the ESI; CE must support LACP across both PEs (ESI-LAG); used in DCs where the CE is a server/host with LACP; (c) production DC default = all-active with ESI-LAG; single-active is rare. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What's the term for a multi-homed link group where the CE runs LACP across two PEs?"
+answer = "esi-lag"
+hint = "Or 'ES-LAG'. The standard term. Replaces vendor-specific MLAG/vPC."
+
+[[sections]]
+id = "type1-routes"
+title = "Type 1 Auto-Discovery — per-ES vs per-EVI"
+body_anchor = "## Type 1 routes"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "What does the Type 1 EAD per-ES route do, and how does it enable mass withdrawal?"
+rubric = "Score 5 if mentions: (a) Type 1 EAD per-ES (Ethernet-Segment) is advertised once per (PE, ESI) pair, indicates 'this PE has reachability to ESI'; (b) when a PE loses its link to the ESI (link down on the CE-facing port), it withdraws ONE Type 1 EAD per-ES — remote PEs immediately invalidate ALL MACs learned via that (PE, ESI) without needing to wait for individual Type 2 withdrawals; (c) this is the convergence-acceleration mechanism — without it, a PE failure with N MACs would require N individual Type 2 withdrawals propagating across the fabric. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "llm"
+prompt = "What's a Type 1 EAD per-EVI route, and why does it exist alongside per-ES?"
+rubric = "Score 5 if mentions: (a) Type 1 EAD per-EVI is advertised once per (PE, ESI, EVI/VNI) — finer granularity than per-ES; (b) used for aliasing: lets a remote PE load-balance a unicast flow to the destination MAC across all PEs on the ESI (not just the PE that originated the Type 2), because the per-EVI route confirms 'this PE serves this EVI on this ESI'; (c) without per-EVI aliasing, all traffic to a multi-homed MAC pins to the single PE that advertised Type 2 — losing half the multi-homing bandwidth. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections]]
+id = "split-horizon"
+title = "Split-horizon / local bias"
+body_anchor = "## Split horizon"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "What's the split-horizon behavior in EVPN multi-homing, and why is the ESI label needed?"
+rubric = "Score 5 if mentions: (a) when PE-1 forwards a BUM frame from CE-X (multi-homed to PE-1 + PE-2) into the fabric, PE-2 also receives the BUM via the fabric — without split-horizon, PE-2 would re-forward to CE-X creating a loop; (b) split-horizon: PE-2 inspects the encap header (specifically the ESI label / source ESI metadata in the VXLAN/MPLS header), recognizes 'this came from my own ESI', drops the frame; (c) implementation: in VXLAN-EVPN, this is signaled via the source-VTEP IP plus per-EVI ESI knowledge; in MPLS-EVPN it's via an explicit ESI label. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[cards]]
+id = "12-c1"
+deck = "12-evpn-multihoming"
+front = "ESI in one sentence."
+back  = "Ethernet Segment Identifier — 10-byte fabric-wide identifier of a multi-homed link group, shared by all PEs/VTEPs that connect to the same CE. Identifies 'the same logical attachment' across PEs."
+
+[[cards]]
+id = "12-c2"
+deck = "12-evpn-multihoming"
+front = "Why ESI replaced vendor-MLAG (vPC, MC-LAG, etc.)?"
+back  = "MLAG is proprietary and requires a peer-link between the two MLAG members carrying control + sync state. ESI is standards-based — only requires that both PEs share an ESI value and run EVPN. No peer-link needed (the fabric IS the synchronization medium), works across vendors, scales beyond pairs (RFC supports N-way multi-homing)."
+
+[[cards]]
+id = "12-c3"
+deck = "12-evpn-multihoming"
+front = "What's the difference between ESI Type 0, 1, and 5?"
+back  = "Type 0 = manually configured 10-byte value (operator picks). Type 1 = auto-derived from CE's LACP system-id + key (one PE generates, others copy when they see the same LACP). Type 5 = auto-derived from a configured ASN + integer (router-side rather than CE-side derivation). Type 0 is most common in production (explicit, auditable). Type 1 reduces config but locks ESI to LACP."
+
+[[cards]]
+id = "12-c4"
+deck = "12-evpn-multihoming"
+front = "DF election in 6 steps."
+back  = "1) PE comes online with an ESI configured. 2) PE advertises Type 4 (Ethernet Segment route) with its loopback IP, RT = ES-Import. 3) All PEs on the same ESI see each other's Type 4. 4) After ES-DF-Wait timer (default 3s), each PE locally computes the DF independently using the configured algorithm (default: numerical-sorted IP list, modulo VLAN-ID). 5) The PE that wins forwards BUM to the CE; non-DF drops BUM toward the CE. 6) Election is per (ESI, EVI/VLAN), so different VLANs on the same ESI can have different DFs, distributing load."
+
+[[cards]]
+id = "12-c5"
+deck = "12-evpn-multihoming"
+front = "Why does the ES-DF-Wait timer exist?"
+back  = "Avoid election storms. When a PE comes online, Type 4 routes from peers may arrive over a window of seconds. If you elected immediately, you'd elect on incomplete view, get a transient DF, then re-elect when more peers showed up. The 3-second wait (configurable) lets the BGP table stabilize before computing."
+
+[[cards]]
+id = "12-c6"
+deck = "12-evpn-multihoming"
+front = "What's aliasing in EVPN multi-homing?"
+back  = "Even though a multi-homed MAC is advertised by only one PE (the one that learned it on its CE-facing port), any PE on the same ESI can forward unicast traffic to that MAC over its own CE link. Remote PEs ECMP across all PEs on the ESI for traffic to that MAC. Enabled by Type 1 EAD per-EVI routes."
+
+[[cards]]
+id = "12-c7"
+deck = "12-evpn-multihoming"
+front = "Why do you need both Type 1 EAD per-ES and Type 1 EAD per-EVI?"
+back  = "Per-ES for fast convergence (one withdrawal invalidates all MACs on that ESI). Per-EVI for aliasing (per-VNI confirmation of which PEs serve which EVI). Both serve different purposes; both are present in any EVPN multi-homing fabric."
+
+[[cards]]
+id = "12-c8"
+deck = "12-evpn-multihoming"
+front = "Single-active vs all-active multi-homing — when each?"
+back  = "Single-active: one PE active for unicast at a time, others standby; failover via BGP. Used in service-provider VPLS legacy and some L3VPN edge-attachment scenarios. All-active: all PEs forward unicast for the ESI; CE must support LACP. Standard in DC fabrics. ESI-LAG ≡ all-active multi-homing."
+
+[[cards]]
+id = "12-c9"
+deck = "12-evpn-multihoming"
+front = "Why does mass withdrawal matter operationally?"
+back  = "A leaf with 10,000 hosts attached, suddenly losing the link to those hosts, would otherwise need to send 10,000 individual Type 2 withdrawals — minutes of BGP churn during which traffic black-holes. With Type 1 EAD per-ES mass withdrawal, ONE withdrawal invalidates all 10,000 MACs in seconds. The convergence improvement is roughly N × (per-Type-2 propagation time) → 1 × (per-Type-1 propagation time)."
+
+[[cards]]
+id = "12-c10"
+deck = "12-evpn-multihoming"
+front = "Vendor implementations of ESI-LAG."
+back  = "Arista EOS: 'evpn ethernet-segment / identifier 0011...' — Type 0 ESI typical. Cisco NX-OS: 'evpn esi multihoming' under interface, derived per LAG. Juniper Junos: 'esi 00:11:.../all-active' — was first to ship native ESI-LAG. Cumulus FRR: 'evpn mh es-id'. All interoperate at the EVPN signaling layer."
+
+[[cards]]
+id = "12-c11"
+deck = "12-evpn-multihoming"
+front = "What's the failure mode if you misconfigure ESI on one of the two members?"
+back  = "If PE-A has ESI=X and PE-B has ESI=Y for what should be the same multi-homed link: each thinks it's single-homed, no DF election, no split-horizon. CE sends a BUM frame to PE-A → PE-A floods to fabric → PE-B receives → PE-B floods back to CE → loop. CE sees duplicate frames. ARP storms, packet duplication, ridiculous CPU on the CE. Diagnose: 'show evpn ethernet-segment' on both PEs should report identical ESI."
+
+[[cards]]
+id = "12-c12"
+deck = "interview-quickfire"
+front = "Why does EVPN multi-homing not need a peer-link between the two leaves?"
+back  = "The fabric IS the peer-link. Type 4 routes carry ES membership; Type 1 EAD per-ES handles withdrawal; Type 1 EAD per-EVI handles aliasing; split-horizon is signaled via source-VTEP-IP. Everything an MLAG peer-link does (sync, control, data fallback) is replaced by EVPN signaling. Result: no proprietary peer-link, no peer-link bandwidth budgeting, scales beyond 2-way."
+
+[[drills]]
+id = "12-d1"
+source_check = "df-election:1"
+description = "Walk DF election for different scenarios."
+fixtures = [
+  "Two-PE ESI with default modulo algorithm; VLAN 100 vs VLAN 200 — which PE wins each?",
+  "Three-PE ESI; one PE goes down — re-election triggers on which PEs?",
+  "Two-PE ESI with preference-based algorithm; admin marks PE-1 as preferred for maintenance",
+]
+
+[[drills]]
+id = "12-d2"
+source_check = "type1-routes:1"
+description = "Diagnose convergence behaviors."
+fixtures = [
+  "Server's MLAG link to leaf-A drops; leaf-A withdraws Type 1 per-ES; how long until remote leaves stop sending traffic to leaf-A for that server?",
+  "Leaf-A reboots; all its Type 1, 2, 4 routes withdraw; remote ECMP repins to leaf-B; convergence time?",
+  "Misconfigured ESI on one member; DF election fails to converge; what's the diagnostic command sequence?",
+]

@@ -1,0 +1,177 @@
+slug = "10-symmetric-irb-tenant-routing"
+title = "Symmetric IRB + tenant routing across the fabric"
+track = "evpn"
+tier = 2
+prereqs = ["09-vxlan-evpn-fundamentals"]
+estimated_minutes = 50
+sources = [
+  "arista:evpn-symmetric-irb",
+  "cisco:nxos-vxlan-evpn-irb",
+  "juniper:evpn-symmetric-irb",
+  "rfc:9135",
+]
+diagrams = ["10-symmetric-irb.mmd"]
+
+[[sections]]
+id = "irb-models"
+title = "Asymmetric vs symmetric IRB — the decision"
+body_anchor = "## IRB models"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Walk a packet through asymmetric IRB and then through symmetric IRB. Where does the route happen, and what VLANs must each leaf have configured? End with which model you'd deploy in 2026 and why."
+rubric = "Score 5 if mentions: (a) asymmetric: ingress VTEP routes from source VLAN into destination VLAN locally, then encaps in destination L2VNI — every leaf needs every dest VLAN configured locally; (b) symmetric: ingress routes into shared L3VNI (per-VRF), encaps with L3VNI, egress routes out of L3VNI into destination L2VNI locally — leaves only need the VLANs they actually serve; (c) symmetric for any non-trivial fabric because asymmetric causes VLAN-config sprawl and tooling explosion; symmetric is the EVPN-native model. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show the Cisco NX-OS command that sets a per-VRF L3VNI."
+pattern = "vni\\s+\\d+\\s+l3|vrf context.*\\n.*vni\\s+\\d+|l3vni\\s+\\d+"
+hint = "Inside 'vrf context <name>' in NX-OS: 'vni 50000' (or 'vni 50000 l3' on older releases)."
+
+[[sections.checks]]
+id = "3"
+kind = "short"
+prompt = "What's the standard EVPN route type used for IP prefix advertisements in a tenant VRF?"
+answer = "type 5"
+
+[[sections]]
+id = "anycast-gateway"
+title = "Distributed anycast gateway"
+body_anchor = "## Anycast gateway"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "What is a distributed anycast gateway, and what failure does it prevent compared to a centralized gateway?"
+rubric = "Score 5 if mentions: (a) every leaf hosting a tenant VLAN configures the same SVI MAC + IP for that VLAN's gateway; (b) hosts ARP-resolve the gateway to the local leaf, which routes traffic locally instead of trombone-ing to a centralized gateway elsewhere in the fabric; (c) prevents the centralized-gateway tromboning problem (every routed packet crosses the fabric twice — once to the gateway, once back) and prevents the centralized gateway being a bandwidth bottleneck and single point of failure. 3 if 2 of 3. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "regex"
+prompt = "Show the Arista EOS command that sets the global anycast-gateway MAC for distributed gateway."
+pattern = "ip virtual-router mac-address\\s+[0-9a-fA-F:.]+"
+hint = "ip virtual-router mac-address aa:bb:cc:dd:ee:ff (one MAC per fabric, every leaf identical)."
+
+[[sections]]
+id = "vrf-design"
+title = "Per-tenant VRF + L3VNI"
+body_anchor = "## VRF design"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "How many L2VNIs and L3VNIs does a 2-tenant, 5-VLAN-per-tenant fabric need? Why?"
+rubric = "Score 5 if mentions: (a) 10 L2VNIs total — one per (tenant, VLAN) pair (5 + 5); (b) 2 L3VNIs total — one per tenant VRF, regardless of how many VLANs the tenant has; (c) reasoning: L3VNI is the routing-VRF transit, shared by all VLANs in that VRF. 3 if 2 of 3 with correct numbers. 1 if 1. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "short"
+prompt = "What VRF carries shared services (DNS, NTP) accessible to all tenants?"
+answer = "shared services"
+hint = "Common name: 'shared-services' VRF, or 'common' VRF; routes leak between it and tenant VRFs via Type 5 with policy-controlled RT import."
+
+[[sections]]
+id = "external-routes"
+title = "External routes via border leaf"
+body_anchor = "## External routes"
+
+[[sections.checks]]
+id = "1"
+kind = "llm"
+prompt = "Trace a packet from a server in VLAN 100 (tenant A) to 8.8.8.8 across a fabric with two border leaves running BGP to the WAN. What does each hop see?"
+rubric = "Score 5 if mentions: (a) server's default GW is the local leaf's anycast SVI for VLAN 100; (b) leaf does L3 lookup in tenant-A VRF, finds default route advertised by border leaf as Type 5 (L3VNI) — installs via VTEP; (c) leaf encaps in tenant-A L3VNI, sends to border leaf's loopback; (d) border leaf decaps, lookups in tenant-A VRF, finds external default via WAN BGP eBGP peer; (e) border leaf forwards to WAN. 3 if 3-4 hops correct. 1 if 1-2. 0 otherwise."
+
+[[sections.checks]]
+id = "2"
+kind = "mcq"
+prompt = "Where should you place the border-leaf function?"
+choices = [
+  "On the spines (they have the highest port density)",
+  "On dedicated leaf switches connected to the spines like any other leaf",
+  "On a separate router outside the fabric",
+  "On the access leaves serving server racks",
+]
+answer = "On dedicated leaf switches connected to the spines like any other leaf"
+hint = "Spine = pure underlay routing; never a VTEP, never EVPN-aware. Border = leaf with WAN uplinks."
+
+[[cards]]
+id = "10-c1"
+deck = "10-symmetric-irb-tenant-routing"
+front = "What's an L3VNI in one sentence?"
+back  = "The VNI assigned to a tenant VRF; carries inter-subnet routed traffic between leaves within that tenant. One L3VNI per VRF, regardless of how many VLANs (L2VNIs) the tenant has."
+
+[[cards]]
+id = "10-c2"
+deck = "10-symmetric-irb-tenant-routing"
+front = "What does the EVPN Router-MAC extended community on a Type 5 route do?"
+back  = "Carries the originating VTEP's MAC. The receiving leaf, when forwarding routed traffic via that Type 5, sets the inner Ethernet src=local-router-MAC, dst=originating-router-MAC, allowing the egress VTEP to short-circuit lookup and route into the destination L2VNI without a separate ARP."
+
+[[cards]]
+id = "10-c3"
+deck = "10-symmetric-irb-tenant-routing"
+front = "What's the canonical anycast-gateway MAC convention?"
+back  = "One MAC per fabric (e.g., 00:1c:73:00:00:11) used as the SVI MAC on every leaf for every tenant VLAN's gateway. Every host in every tenant resolves their local default gateway to this MAC. Vendor-suggested addresses: Arista 00:1c:73:..., Cisco often uses 0000.2222.3333 in examples — value doesn't matter as long as it's identical fabric-wide."
+
+[[cards]]
+id = "10-c4"
+deck = "10-symmetric-irb-tenant-routing"
+front = "Symmetric IRB packet flow in 5 steps."
+back  = "1) Host A (VLAN 100) sends to host B (VLAN 200) — both in tenant-A VRF, on different leaves. 2) Local leaf does L3 lookup in tenant-A VRF, finds destination prefix via Type 5 with L3VNI=50000. 3) Leaf encaps with VNI=50000 (the L3VNI), inner src-MAC=local-router-MAC, dst-MAC=remote-router-MAC. 4) Remote leaf decaps, sees L3VNI 50000 → tenant-A VRF, looks up dest IP. 5) Routes into local VLAN 200 (L2VNI 10200), bridges to host B."
+
+[[cards]]
+id = "10-c5"
+deck = "10-symmetric-irb-tenant-routing"
+front = "Why is asymmetric IRB a non-starter beyond a small lab?"
+back  = "Every leaf must configure every VLAN that the fabric serves anywhere — even VLANs no host on that leaf belongs to — because the leaf might receive routed traffic destined for that VLAN's L2VNI. Operationally explosive: 1000 VLANs × 200 leaves = config sprawl plus VLAN exhaustion at platform limits."
+
+[[cards]]
+id = "10-c6"
+deck = "10-symmetric-irb-tenant-routing"
+front = "What's a 'shared-services' VRF and how is it implemented?"
+back  = "A common VRF (DNS, NTP, monitoring, jump hosts) accessible to all tenant VRFs. Implemented via route leaking: shared-services VRF exports its prefixes with a globally imported RT (or via per-tenant RT import policy), and tenant VRFs import those prefixes. Tenants can't see each other; they all see shared services."
+
+[[cards]]
+id = "10-c7"
+deck = "10-symmetric-irb-tenant-routing"
+front = "What's the role of the border leaf?"
+back  = "Bridges fabric ↔ external world. Runs EVPN/VXLAN southbound (toward fabric); runs traditional eBGP/OSPF northbound (toward WAN/DC-edge/cloud-router). Re-originates external prefixes as Type 5 routes into tenant VRFs. Always 2+ for redundancy. Never collocated with spine."
+
+[[cards]]
+id = "10-c8"
+deck = "10-symmetric-irb-tenant-routing"
+front = "How does a tenant get a default route from the WAN?"
+back  = "Border leaf learns 0.0.0.0/0 via eBGP from WAN router into tenant-A's VRF. Border leaf re-originates as Type 5 with L3VNI of tenant-A and RT-export. All leaves in tenant-A's VRF import the Type 5; install 0.0.0.0/0 via the L3VNI pointing at the border leaf's loopback."
+
+[[cards]]
+id = "10-c9"
+deck = "10-symmetric-irb-tenant-routing"
+front = "What's the first-hop redundancy story under distributed anycast gateway?"
+back  = "There is no FHRP — no HSRP, no VRRP, no GLBP. Every leaf IS the gateway for the VLANs it serves. Failure of one leaf removes its servers from service (they lose their physical link); other leaves remain gateways for their own racks. The fabric replaces FHRP entirely."
+
+[[cards]]
+id = "10-c10"
+deck = "interview-quickfire"
+front = "Why doesn't symmetric IRB need every leaf to know every VLAN?"
+back  = "The L3VNI is the transit between leaves. Ingress leaf routes into the L3VNI, egress leaf routes out of the L3VNI into its locally-configured L2VNI. A leaf with no servers in VLAN 200 never needs VLAN 200 configured — it just doesn't import that L2VNI's RT."
+
+[[drills]]
+id = "10-d1"
+source_check = "irb-models:1"
+description = "Walk a routed packet through different IRB scenarios."
+fixtures = [
+  "Same-tenant inter-VLAN routing across the fabric (most common)",
+  "Same-tenant intra-VLAN traffic between two racks (no routing)",
+  "Cross-tenant (tenant A → shared-services VRF → tenant B is forbidden)",
+]
+
+[[drills]]
+id = "10-d2"
+source_check = "external-routes:1"
+description = "Trace external connectivity for different border-leaf failure scenarios."
+fixtures = [
+  "Both border leaves up; ECMP across both",
+  "Primary border leaf fails; default route reconverges via secondary",
+  "WAN router fails; border leaf withdraws Type 5 default; tenant loses internet",
+]

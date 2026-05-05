@@ -1,0 +1,21 @@
+flowchart TB
+    subgraph "Spines (non-blocking)"
+      S1[spine-1]
+      S2[spine-2]
+      S3[spine-3]
+      S4[spine-4]
+    end
+    subgraph "Leaves (oversubscription lives here)"
+      L1[leaf-1<br/>24×25G server<br/>4×100G uplink]
+      L2[leaf-2]
+      L3[leaf-3]
+      L50[leaf-50<br/>...]
+      BL1[border-leaf-1<br/>WAN eBGP]
+      BL2[border-leaf-2<br/>WAN eBGP]
+    end
+    L1 --- S1; L1 --- S2; L1 --- S3; L1 --- S4
+    L2 --- S1; L2 --- S2; L2 --- S3; L2 --- S4
+    L3 --- S1; L3 --- S2; L3 --- S3; L3 --- S4
+    L50 --- S1; L50 --- S2; L50 --- S3; L50 --- S4
+    BL1 --- S1; BL1 --- S2; BL1 --- S3; BL1 --- S4
+    BL2 --- S1; BL2 --- S2; BL2 --- S3; BL2 --- S4

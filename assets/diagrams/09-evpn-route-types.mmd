@@ -1,0 +1,13 @@
+flowchart TB
+    subgraph "EVPN route types"
+      T1[Type 1: EAD<br/>per-ES + per-EVI<br/>multi-homing convergence]
+      T2[Type 2: MAC/IP<br/>host advertisement<br/>+ ARP suppression]
+      T3[Type 3: IMET<br/>ingress-replication<br/>peer list per VNI]
+      T4[Type 4: Ethernet Segment<br/>DF election among<br/>multi-homed PEs]
+      T5[Type 5: IP Prefix<br/>L3VNI / external<br/>routes]
+    end
+    Host[New host on leaf-A] -->|originates| T2
+    LeafBoot[Leaf comes online<br/>configured for VNI 10100] -->|originates| T3
+    MHLink[Multi-homed CE link comes up] -->|originates| T1
+    MHLink -->|originates| T4
+    BorderLeaf[Border leaf with<br/>WAN default route] -->|originates| T5

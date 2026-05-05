@@ -1,0 +1,10 @@
+flowchart LR
+    A[Inner Eth + payload<br/>up to 9000B] --> B{VTEP encap}
+    B --> C[Outer Eth 14B]
+    C --> D[Outer IP 20B<br/>src=local VTEP loopback<br/>dst=remote VTEP loopback]
+    D --> E[UDP 8B<br/>dst=4789<br/>src=hash inner 5-tuple]
+    E --> F[VXLAN 8B<br/>VNI 24-bit]
+    F --> G[Inner Eth + payload]
+    G --> H[Underlay routes via spines]
+    H --> I[Remote VTEP decap]
+    I --> J[Bridge to local port]

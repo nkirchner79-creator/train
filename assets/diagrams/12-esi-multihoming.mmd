@@ -1,0 +1,18 @@
+flowchart TB
+    CE[Server CE<br/>LACP across 2 NICs]
+    PE1[leaf PE-1<br/>ESI 0011...99<br/>loopback 10.0.0.1]
+    PE2[leaf PE-2<br/>ESI 0011...99<br/>loopback 10.0.0.2]
+    Fabric[fabric spines]
+    Remote[remote leaf]
+    CE -->|LACP hash| PE1
+    CE -->|LACP hash| PE2
+    PE1 -->|"Type 4 ES route<br/>(DF election)"| Fabric
+    PE2 -->|Type 4 ES route| Fabric
+    PE1 -->|"Type 1 EAD per-ES<br/>(mass withdrawal)"| Fabric
+    PE2 -->|Type 1 EAD per-ES| Fabric
+    PE1 -->|"Type 1 EAD per-EVI<br/>(aliasing)"| Fabric
+    PE2 -->|Type 1 EAD per-EVI| Fabric
+    PE1 -->|Type 2 MAC/IP| Fabric
+    Fabric --> Remote
+    Remote -->|"unicast ECMP<br/>across PE-1 + PE-2"| Fabric
+    Fabric -.->|"DF only<br/>forwards BUM"| CE
