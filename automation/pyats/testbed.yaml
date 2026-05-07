@@ -1,0 +1,72 @@
+---
+testbed:
+  name: evpn-fabric
+  credentials:
+    default:
+      username: "%ENV{LAB_USERNAME}"
+      password: "%ENV{LAB_PASSWORD}"
+    enable:
+      password: "%ENV{LAB_PASSWORD}"
+
+devices:
+  spine1:
+    type: switch
+    os: eos
+    connections:
+      cli:
+        protocol: ssh
+        ip: 172.31.10.11
+        port: 22
+        arguments:
+          connection_timeout: 60
+
+  spine2:
+    type: switch
+    os: eos
+    connections:
+      cli:
+        protocol: ssh
+        ip: 172.31.10.12
+        port: 22
+        arguments:
+          connection_timeout: 60
+
+  leaf1:
+    type: switch
+    os: eos
+    connections:
+      cli:
+        protocol: ssh
+        ip: 172.31.10.21
+        port: 22
+        arguments:
+          connection_timeout: 60
+
+  leaf2:
+    type: switch
+    os: eos
+    connections:
+      cli:
+        protocol: ssh
+        ip: 172.31.10.22
+        port: 22
+        arguments:
+          connection_timeout: 60
+
+topology:
+  spine1:
+    interfaces:
+      Ethernet1: { link: link-spine1-leaf1, type: ethernet }
+      Ethernet2: { link: link-spine1-leaf2, type: ethernet }
+  spine2:
+    interfaces:
+      Ethernet1: { link: link-spine2-leaf1, type: ethernet }
+      Ethernet2: { link: link-spine2-leaf2, type: ethernet }
+  leaf1:
+    interfaces:
+      Ethernet1: { link: link-spine1-leaf1, type: ethernet }
+      Ethernet2: { link: link-spine2-leaf1, type: ethernet }
+  leaf2:
+    interfaces:
+      Ethernet1: { link: link-spine1-leaf2, type: ethernet }
+      Ethernet2: { link: link-spine2-leaf2, type: ethernet }

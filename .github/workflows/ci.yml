@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  batfish-validate:
+    name: Batfish — pre-deploy fabric validation
+    runs-on: ubuntu-latest
+
+    services:
+      batfish:
+        image: batfish/allinone:latest
+        ports:
+          - 9996:9996
+          - 8888:8888
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pybatfish
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pybatfish>=2024.0.0"
+
+      - name: Wait for Batfish service
+        timeout-minutes: 2
+        run: |
+          for i in {1..40}; do
+            if curl -sf -o /dev/null http://localhost:9996/ || \
+               curl -s -o /dev/null -w "%{http_code}" http://localhost:9996/ | grep -qE "^(200|404)$"; then
+              echo "batfish up"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "batfish never came up" >&2
+          exit 1
+
+      - name: Validate fabric
+        env:
+          BATFISH_HOST: localhost
+        run: python automation/batfish/ci_check.py
+
+  yaml-lint:
+    name: yamllint topology + nornir
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yamllint
+      - run: yamllint -d "{rules: {line-length: disable, document-start: disable, indentation: {spaces: 2, indent-sequences: consistent}}}" topology/evpn-fabric.clab.yml automation/nornir/ automation/anta/ automation/pyats/testbed.yaml

@@ -23,8 +23,13 @@ def grade(check: Check, given: str, *, lesson_dir: Path | None = None,
     g = (given or "").strip()
     k = check.kind
     if k == "mcq":
-        ok = _norm(g) == _norm(check.answer or "")
-        return ok, (5 if ok else 1), "exact match" if ok else f"expected {check.answer!r}"
+        expected = _norm(check.answer or "")
+        ok = _norm(g) == expected
+        if not ok and check.choices and g.isdigit():
+            idx = int(g) - 1
+            if 0 <= idx < len(check.choices):
+                ok = _norm(check.choices[idx]) == expected
+        return ok, (5 if ok else 1), "match" if ok else f"expected {check.answer!r}"
     if k == "short":
         if not check.answer:
             return False, 0, "no answer key configured"

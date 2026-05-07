@@ -1,0 +1,12 @@
+---
+username: admin
+password: admin
+connection_options:
+  scrapli:
+    extras:
+      auth_strict_key: false
+      transport: system
+  napalm:
+    extras:
+      optional_args:
+        transport: ssh

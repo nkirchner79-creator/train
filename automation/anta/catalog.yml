@@ -1,0 +1,20 @@
+---
+# Foundation health
+anta.tests.system:
+  - VerifyUptime:
+      minimum: 30
+
+# BGP underlay — every device has exactly 2 IPv4 unicast peers
+anta.tests.routing.bgp:
+  - VerifyBGPPeerCount:
+      address_families:
+        - afi: ipv4
+          safi: unicast
+          vrf: default
+          num_peers: 2
+
+# BGP overlay — every device has exactly 2 EVPN peers
+  - VerifyBGPPeerCount:
+      address_families:
+        - afi: evpn
+          num_peers: 2

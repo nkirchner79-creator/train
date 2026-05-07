@@ -1,0 +1,20 @@
+---
+inventory:
+  plugin: NetBoxInventory2
+  options:
+    nb_url: "http://localhost:8000"
+    # nb_token is read from NB_TOKEN env var
+    # (see https://nornir-netbox.readthedocs.io). Never commit a token here.
+    ssl_verify: false
+    use_platform_slug: true
+    flatten_custom_fields: true
+    defaults_file: "automation/nornir/defaults.yaml"
+    group_file: "automation/nornir/groups.yaml"
+
+runner:
+  plugin: threaded
+  options:
+    num_workers: 4
+
+logging:
+  enabled: false

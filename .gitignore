@@ -34,3 +34,10 @@ assets/diagrams/*.svg
 .report.json
 devtalk/audio_trace.log
 devtalk/round*.replies.json
+
+# Upstream clones (their own git history, not part of train repo)
+automation/netbox-docker/
+automation/netclaw/
+
+# Batfish persistent state (snapshots are committed via configs/ subdir)
+automation/batfish/snapshots/*/.batfish_resolved

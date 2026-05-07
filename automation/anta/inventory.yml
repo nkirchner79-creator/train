@@ -1,0 +1,15 @@
+---
+anta_inventory:
+  hosts:
+    - host: 172.31.10.11
+      name: spine1
+      tags: ["fabric", "spine"]
+    - host: 172.31.10.12
+      name: spine2
+      tags: ["fabric", "spine"]
+    - host: 172.31.10.21
+      name: leaf1
+      tags: ["fabric", "leaf"]
+    - host: 172.31.10.22
+      name: leaf2
+      tags: ["fabric", "leaf"]
