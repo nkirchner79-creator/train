@@ -60,4 +60,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yamllint
-      - run: yamllint -d "{rules: {line-length: disable, document-start: disable, indentation: {spaces: 2, indent-sequences: consistent}}}" topology/evpn-fabric.clab.yml automation/nornir/ automation/anta/ automation/pyats/testbed.yaml
+      - name: Run yamllint
+        run: |
+          yamllint -d '{rules: {line-length: disable, document-start: disable, indentation: {spaces: 2, indent-sequences: consistent}}}' \
+            topology/evpn-fabric.clab.yml \
+            automation/nornir/ \
+            automation/anta/ \
+            automation/pyats/testbed.yaml
